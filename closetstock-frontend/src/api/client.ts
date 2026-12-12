@@ -25,12 +25,21 @@ apiClient.interceptors.response.use(
   (error: AxiosError<ApiResponse<unknown>>) => {
     const status = error.response?.status;
     const requestUrl = error.config?.url || "";
+    const serverMessage = error.response?.data?.message;
 
-    // Ignore 401 on login attempts (bad credentials) and initial /auth/me probes.
+    // Ignore 401 on login attempts, initial /auth/me probes, and wrong current password checks.
     const isAuthProbeOrLogin =
       requestUrl.includes("/auth/login") || requestUrl.includes("/auth/me");
+    const isInvalidCurrentPassword =
+      requestUrl.includes("/auth/change-password") &&
+      serverMessage === "Current password is incorrect";
 
-    if (status === 401 && !isAuthProbeOrLogin && unauthorizedHandler) {
+    if (
+      status === 401 &&
+      !isAuthProbeOrLogin &&
+      !isInvalidCurrentPassword &&
+      unauthorizedHandler
+    ) {
       unauthorizedHandler();
     }
 
@@ -43,6 +52,14 @@ export function getApiErrorMessage(
   fallback = "Something went wrong. Please try again."
 ): string {
   if (axios.isAxiosError<ApiResponse<unknown>>(error)) {
+    const fieldErrors = error.response?.data?.errors;
+    if (fieldErrors) {
+      const firstFieldError = Object.values(fieldErrors).flat()[0];
+      if (firstFieldError) {
+        return firstFieldError;
+      }
+    }
+
     const serverMessage = error.response?.data?.message;
     if (serverMessage) {
       return serverMessage;

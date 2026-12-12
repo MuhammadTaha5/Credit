@@ -12,6 +12,12 @@ export interface LoginPayload {
   password: string;
 }
 
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   message?: string;

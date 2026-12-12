@@ -6,6 +6,7 @@ export interface AuthContextValue {
   isCheckingAuth: boolean;
   login: (payload: LoginPayload) => Promise<AuthUser>;
   logout: () => Promise<void>;
+  clearAuth: () => void;
   refreshUser: () => Promise<AuthUser | null>;
 }
 

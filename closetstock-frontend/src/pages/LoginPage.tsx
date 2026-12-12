@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Check,
   Eye,
@@ -14,16 +14,23 @@ import { getApiErrorMessage } from "../api/client";
 import { useAuth } from "../context/auth-context";
 import { ACCENT_OPTIONS, useTheme } from "../context/theme-context";
 
+interface LoginLocationState {
+  successMessage?: string;
+}
+
 export function LoginPage() {
   const { theme, accent, setTheme, setAccent } = useTheme();
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as LoginLocationState | null;
 
   const [showPassword, setShowPassword] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const successMessage = !error ? locationState?.successMessage : "";
 
   const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -121,6 +128,12 @@ export function LoginPage() {
                 </button>
               </div>
             </div>
+
+            {successMessage && (
+              <div className="success-message" role="status">
+                {successMessage}
+              </div>
+            )}
 
             {error && (
               <div className="error-message" role="alert">

@@ -14,6 +14,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
+  const clearAuth = useCallback(() => {
+    setUser(null);
+  }, []);
+
   const refreshUser = useCallback(async (): Promise<AuthUser | null> => {
     try {
       const currentUser = await getMeRequest();
@@ -26,14 +30,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      setUser(null);
-    });
+    setUnauthorizedHandler(clearAuth);
 
     return () => {
       setUnauthorizedHandler(null);
     };
-  }, []);
+  }, [clearAuth]);
 
   useEffect(() => {
     let active = true;
@@ -82,9 +84,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isCheckingAuth,
       login,
       logout,
+      clearAuth,
       refreshUser,
     }),
-    [user, isCheckingAuth, login, logout, refreshUser]
+    [user, isCheckingAuth, login, logout, clearAuth, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

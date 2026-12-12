@@ -7,6 +7,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModulePlaceholderPage } from "./pages/ModulePlaceholderPage";
+import { MyAccountPage } from "./pages/MyAccountPage";
 import "./App.css";
 import "./styles/dashboard.css";
 
@@ -63,15 +64,7 @@ function App() {
                     />
                   }
                 />
-                <Route
-                  path="/account"
-                  element={
-                    <ModulePlaceholderPage
-                      title="My Account"
-                      description="Profile details and account security preferences will appear here."
-                    />
-                  }
-                />
+                <Route path="/account" element={<MyAccountPage />} />
               </Route>
             </Route>
 
