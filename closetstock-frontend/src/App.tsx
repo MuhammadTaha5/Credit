@@ -8,6 +8,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModulePlaceholderPage } from "./pages/ModulePlaceholderPage";
 import { MyAccountPage } from "./pages/MyAccountPage";
+import { UsersPage } from "./pages/UsersPage";
 import "./App.css";
 import "./styles/dashboard.css";
 
@@ -56,14 +57,12 @@ function App() {
                   }
                 />
                 <Route
-                  path="/users"
                   element={
-                    <ModulePlaceholderPage
-                      title="Users"
-                      description="User accounts, role assignments, and access controls will appear here."
-                    />
+                    <ProtectedRoute allowedRoles={["superadmin", "admin"]} />
                   }
-                />
+                >
+                  <Route path="/users" element={<UsersPage />} />
+                </Route>
                 <Route path="/account" element={<MyAccountPage />} />
               </Route>
             </Route>

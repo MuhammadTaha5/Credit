@@ -57,6 +57,7 @@ const QUICK_MODULES = [
     title: "Users",
     description: "View staff accounts, roles, and active workspace permissions.",
     icon: UsersRound,
+    allowedRoles: ["superadmin", "admin"] as UserRole[],
   },
   {
     to: "/account",
@@ -74,6 +75,9 @@ export function DashboardPage() {
   }
 
   const roleDetails = ROLE_SUMMARY[user.role];
+  const visibleModules = QUICK_MODULES.filter(
+    (item) => !item.allowedRoles || item.allowedRoles.includes(user.role)
+  );
 
   return (
     <div className="dashboard-page">
@@ -119,7 +123,7 @@ export function DashboardPage() {
         </div>
 
         <div className="module-grid">
-          {QUICK_MODULES.map((item) => {
+          {visibleModules.map((item) => {
             const Icon = item.icon;
             return (
               <Link

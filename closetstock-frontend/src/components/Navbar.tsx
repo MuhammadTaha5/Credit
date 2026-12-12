@@ -5,10 +5,13 @@ import { useAuth } from "../context/auth-context";
 import { MinimalThemeControl } from "./MinimalThemeControl";
 import { RoleBadge } from "./RoleBadge";
 
+import type { UserRole } from "../types/auth";
+
 interface NavItem {
   to: string;
   label: string;
   isHighlighted?: boolean;
+  allowedRoles?: UserRole[];
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -16,7 +19,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/customers", label: "Customers" },
   { to: "/bulk-entry", label: "Bulk Entry", isHighlighted: true },
   { to: "/reports", label: "Reports" },
-  { to: "/users", label: "Users" },
+  { to: "/users", label: "Users", allowedRoles: ["superadmin", "admin"] },
   { to: "/account", label: "My Account" },
 ];
 
@@ -30,6 +33,10 @@ export function Navbar() {
   if (!user) {
     return null;
   }
+
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => !item.allowedRoles || item.allowedRoles.includes(user.role)
+  );
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -64,7 +71,7 @@ export function Navbar() {
         </NavLink>
 
         <nav className="navbar-links" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => (
+          {visibleNavItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -123,7 +130,7 @@ export function Navbar() {
           </div>
 
           <nav className="navbar-mobile-links" aria-label="Mobile navigation">
-            {NAV_ITEMS.map((item) => (
+            {visibleNavItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
