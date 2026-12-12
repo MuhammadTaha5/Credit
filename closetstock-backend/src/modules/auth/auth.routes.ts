@@ -1,18 +1,20 @@
-
-import { Router } from 'express';
-
+import { Router } from "express";
 import {
   login,
   logout,
   getMe,
-} from './auth.controller';
+  changePassword,
+} from "./auth.controller";
 
-import { authenticate } from '../../middleware/auth.middleware';
+import { authenticate } from "../../middleware/auth.middleware";
 
 const router = Router();
 
-router.post('/login', login);
-router.post('/logout', logout);
-router.get('/me', authenticate, getMe);
+router.post("/login", login);
+router.post("/logout", logout);
+router.get("/me", authenticate, getMe);
+
+// Change password requires authentication.
+router.post("/change-password", authenticate, changePassword);
 
 export default router;
