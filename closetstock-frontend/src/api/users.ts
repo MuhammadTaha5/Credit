@@ -1,10 +1,19 @@
 import { apiClient } from "./client";
 import type { ApiResponse } from "../types/auth";
 import type {
+  ChangeUserRolePayload,
   GetUsersData,
   GetUsersParams,
+  ResetUserPasswordPayload,
+  UpdateUserPayload,
+  UpdateUserStatusPayload,
+  UserListItem,
   UsersStats,
 } from "../types/users";
+
+interface SingleUserData {
+  user: UserListItem;
+}
 
 export async function getUsersRequest(
   params: GetUsersParams = {}
@@ -46,5 +55,94 @@ export async function getUsersStatsRequest(): Promise<UsersStats> {
     total: active + inactive,
     active,
     inactive,
+  };
+}
+
+export async function getUserByIdRequest(id: number): Promise<UserListItem> {
+  const response = await apiClient.get<ApiResponse<SingleUserData>>(
+    `/users/${id}`
+  );
+
+  const user = response.data.data?.user;
+  if (!response.data.success || !user) {
+    throw new Error(response.data.message || "Unable to load user details.");
+  }
+
+  return user;
+}
+
+export async function updateUserRequest(
+  id: number,
+  payload: UpdateUserPayload
+): Promise<UserListItem> {
+  const response = await apiClient.patch<ApiResponse<SingleUserData>>(
+    `/users/${id}`,
+    payload
+  );
+
+  const user = response.data.data?.user;
+  if (!response.data.success || !user) {
+    throw new Error(response.data.message || "Unable to update user.");
+  }
+
+  return user;
+}
+
+export async function changeUserRoleRequest(
+  id: number,
+  payload: ChangeUserRolePayload
+): Promise<UserListItem> {
+  const response = await apiClient.patch<ApiResponse<SingleUserData>>(
+    `/users/${id}/role`,
+    payload
+  );
+
+  const user = response.data.data?.user;
+  if (!response.data.success || !user) {
+    throw new Error(response.data.message || "Unable to update user role.");
+  }
+
+  return user;
+}
+
+export async function resetUserPasswordRequest(
+  id: number,
+  payload: ResetUserPasswordPayload
+): Promise<string> {
+  const response = await apiClient.patch<ApiResponse<unknown>>(
+    `/users/${id}/password`,
+    payload
+  );
+
+  if (!response.data.success) {
+    throw new Error(
+      response.data.message || "Unable to reset user password."
+    );
+  }
+
+  return response.data.message || "User password reset successfully";
+}
+
+export async function updateUserStatusRequest(
+  id: number,
+  payload: UpdateUserStatusPayload
+): Promise<{ user: UserListItem; message: string }> {
+  const response = await apiClient.patch<ApiResponse<SingleUserData>>(
+    `/users/${id}/status`,
+    payload
+  );
+
+  const user = response.data.data?.user;
+  if (!response.data.success || !user) {
+    throw new Error(response.data.message || "Unable to update user status.");
+  }
+
+  return {
+    user,
+    message:
+      response.data.message ||
+      (payload.isActive
+        ? "User account unblocked successfully"
+        : "User account blocked successfully"),
   };
 }

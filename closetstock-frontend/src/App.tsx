@@ -5,6 +5,7 @@ import { PublicOnlyRoute } from "./components/PublicOnlyRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { DashboardPage } from "./pages/DashboardPage";
+import { EditUserPage } from "./pages/EditUserPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModulePlaceholderPage } from "./pages/ModulePlaceholderPage";
 import { MyAccountPage } from "./pages/MyAccountPage";
@@ -62,6 +63,7 @@ function App() {
                   }
                 >
                   <Route path="/users" element={<UsersPage />} />
+                  <Route path="/users/:id" element={<EditUserPage />} />
                 </Route>
                 <Route path="/account" element={<MyAccountPage />} />
               </Route>

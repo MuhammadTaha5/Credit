@@ -50,3 +50,21 @@ export interface UsersStats {
   active: number;
   inactive: number;
 }
+
+export interface UpdateUserPayload {
+  username: string;
+  fullName: string;
+}
+
+export interface ChangeUserRolePayload {
+  role: UserRole;
+}
+
+export interface ResetUserPasswordPayload {
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export interface UpdateUserStatusPayload {
+  isActive: boolean;
+}

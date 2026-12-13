@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   ArrowDown,
   ArrowRight,
@@ -118,7 +119,6 @@ export function UsersPage() {
   const [statsLoading, setStatsLoading] = useState(true);
   const [refreshTick, setRefreshTick] = useState(0);
   const [error, setError] = useState("");
-  const [selectedUser, setSelectedUser] = useState<UserListItem | null>(null);
 
   useEffect(() => {
     const trimmed = searchInput.trim();
@@ -211,19 +211,6 @@ export function UsersPage() {
     sortOrder,
     refreshTick,
   ]);
-
-  useEffect(() => {
-    if (!selectedUser) return;
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setSelectedUser(null);
-      }
-    };
-
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, [selectedUser]);
 
   const handleSort = (field: UserSortField) => {
     setLoading(true);
@@ -509,14 +496,13 @@ export function UsersPage() {
                         {formatDateTime(item.createdAt)}
                       </td>
                       <td className="users-actions-cell">
-                        <button
-                          type="button"
+                        <Link
+                          to={`/users/${item.id}`}
                           className="users-row-action"
-                          onClick={() => setSelectedUser(item)}
                         >
                           <span>{isSuperadmin ? "Edit" : "View"}</span>
                           <ArrowRight size={13} />
-                        </button>
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -544,14 +530,13 @@ export function UsersPage() {
                       </span>
                     </div>
 
-                    <button
-                      type="button"
+                    <Link
+                      to={`/users/${item.id}`}
                       className="users-row-action"
-                      onClick={() => setSelectedUser(item)}
                     >
                       <span>{isSuperadmin ? "Edit" : "View"}</span>
                       <ArrowRight size={13} />
-                    </button>
+                    </Link>
                   </div>
 
                   <div className="users-mobile-badges">
@@ -651,76 +636,6 @@ export function UsersPage() {
           </div>
         </div>
       </section>
-
-      {selectedUser && (
-        <div
-          className="users-modal-backdrop"
-          role="presentation"
-          onClick={() => setSelectedUser(null)}
-        >
-          <div
-            className="users-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="user-detail-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="users-modal-header">
-              <div>
-                <h3 id="user-detail-title">{selectedUser.fullName}</h3>
-                <span className="users-modal-username">
-                  @{selectedUser.username}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="users-modal-close"
-                onClick={() => setSelectedUser(null)}
-                aria-label="Close user details"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="users-modal-body">
-              <div className="users-modal-row">
-                <span className="session-label">User ID</span>
-                <span className="session-value">#{selectedUser.id}</span>
-              </div>
-              <div className="users-modal-row">
-                <span className="session-label">Role</span>
-                <RoleBadge role={selectedUser.role} />
-              </div>
-              <div className="users-modal-row">
-                <span className="session-label">Status</span>
-                <span
-                  className={`status-badge status-badge--${selectedUser.status}`}
-                >
-                  {selectedUser.status.toUpperCase()}
-                </span>
-              </div>
-              <div className="users-modal-row">
-                <span className="session-label">Last Login</span>
-                <span className="session-value">
-                  {formatDateTime(selectedUser.lastLogin)}
-                </span>
-              </div>
-              <div className="users-modal-row">
-                <span className="session-label">Created At</span>
-                <span className="session-value">
-                  {formatDateTime(selectedUser.createdAt)}
-                </span>
-              </div>
-            </div>
-
-            <p className="users-modal-note">
-              {isSuperadmin
-                ? "Account editing endpoints (role updates, activation, and edits) are not connected yet."
-                : "Read-only user view. Only superadmin accounts can modify user records."}
-            </p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
