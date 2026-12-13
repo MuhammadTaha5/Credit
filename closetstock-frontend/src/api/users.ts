@@ -2,6 +2,7 @@ import { apiClient } from "./client";
 import type { ApiResponse } from "../types/auth";
 import type {
   ChangeUserRolePayload,
+  CreateUserPayload,
   GetUsersData,
   GetUsersParams,
   ResetUserPasswordPayload,
@@ -144,5 +145,24 @@ export async function updateUserStatusRequest(
       (payload.isActive
         ? "User account unblocked successfully"
         : "User account blocked successfully"),
+  };
+}
+
+export async function createUserRequest(
+  payload: CreateUserPayload
+): Promise<{ user: UserListItem; message: string }> {
+  const response = await apiClient.post<ApiResponse<SingleUserData>>(
+    "/users",
+    payload
+  );
+
+  const user = response.data.data?.user;
+  if (!response.data.success || !user) {
+    throw new Error(response.data.message || "Unable to create user account.");
+  }
+
+  return {
+    user,
+    message: response.data.message || "User account created successfully",
   };
 }

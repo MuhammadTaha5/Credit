@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   ArrowDown,
   ArrowRight,
@@ -7,6 +7,7 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  Plus,
   RefreshCw,
   Search,
   UserCheck,
@@ -100,6 +101,10 @@ function SortableHeader({
 
 export function UsersPage() {
   const { user: currentUser } = useAuth();
+  const location = useLocation();
+  const locationState = location.state as { successMessage?: string } | null;
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+  const successMessage = bannerDismissed ? "" : locationState?.successMessage;
 
   const [users, setUsers] = useState<UserListItem[]>([]);
   const [pagination, setPagination] =
@@ -268,17 +273,40 @@ export function UsersPage() {
           <p>Manage system users, roles and account access.</p>
         </div>
 
-        <button
-          type="button"
-          className="users-refresh-btn"
-          onClick={handleRefresh}
-          disabled={loading}
-          aria-label="Refresh users list"
-        >
-          <RefreshCw size={15} className={loading ? "spin" : ""} />
-          <span>Refresh</span>
-        </button>
+        <div className="users-header-actions">
+          {isSuperadmin && (
+            <Link to="/users/new" className="users-add-btn">
+              <Plus size={16} />
+              <span>Add User</span>
+            </Link>
+          )}
+
+          <button
+            type="button"
+            className="users-refresh-btn"
+            onClick={handleRefresh}
+            disabled={loading}
+            aria-label="Refresh users list"
+          >
+            <RefreshCw size={15} className={loading ? "spin" : ""} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </header>
+
+      {successMessage && (
+        <div className="users-success-banner" role="status">
+          <span>{successMessage}</span>
+          <button
+            type="button"
+            className="users-banner-close"
+            onClick={() => setBannerDismissed(true)}
+            aria-label="Dismiss notification"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
 
       <section className="users-stats-grid" aria-label="User summary">
         <article className="users-stat-card">

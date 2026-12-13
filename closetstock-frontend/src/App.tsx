@@ -4,6 +4,7 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { PublicOnlyRoute } from "./components/PublicOnlyRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import { AddUserPage } from "./pages/AddUserPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EditUserPage } from "./pages/EditUserPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -57,6 +58,11 @@ function App() {
                     />
                   }
                 />
+                <Route
+                  element={<ProtectedRoute allowedRoles={["superadmin"]} />}
+                >
+                  <Route path="/users/new" element={<AddUserPage />} />
+                </Route>
                 <Route
                   element={
                     <ProtectedRoute allowedRoles={["superadmin", "admin"]} />

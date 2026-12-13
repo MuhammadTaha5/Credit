@@ -68,3 +68,10 @@ export interface ResetUserPasswordPayload {
 export interface UpdateUserStatusPayload {
   isActive: boolean;
 }
+
+export interface CreateUserPayload {
+  username: string;
+  password: string;
+  confirmPassword: string;
+  role: UserRole;
+}
