@@ -4,7 +4,10 @@ import path from "path";
 import { randomUUID } from "crypto";
 
 import { prisma } from "../../config/prisma";
-import type { CreateCreditInput } from "./credits.validation";
+import type {
+    CreateCreditInput,
+    UpdateCreditInput,
+} from "./credits.validation";
 
 const BILL_DIR = path.resolve(process.cwd(), "uploads/bills");
 
@@ -34,6 +37,53 @@ function formatDate(date: Date): string {
     return date.toISOString().slice(0, 10);
 }
 
+function getStoredImagePath(relativePath: string): string {
+    const filename = path.basename(relativePath);
+
+    if (
+        relativePath !== `uploads/bills/${filename}` ||
+        filename === "." ||
+        filename === ".."
+    ) {
+        throw new CreditServiceError("Invalid bill image path", 400);
+    }
+
+    const absolutePath = path.resolve(BILL_DIR, filename);
+
+    if (!absolutePath.startsWith(`${BILL_DIR}${path.sep}`)) {
+        throw new CreditServiceError("Invalid bill image path", 400);
+    }
+
+    return absolutePath;
+}
+
+function formatCredit(credit: {
+    id: number;
+    customer_id: number;
+    entry_date: Date;
+    due_date: Date | null;
+    bill_no: string;
+    invoice_no: string | null;
+    amount: { toFixed: (digits: number) => string };
+    description: string | null;
+    bill_image: string | null;
+    created_at: Date | null;
+}) {
+    return {
+        id: credit.id,
+        customerId: credit.customer_id,
+        entryDate: formatDate(credit.entry_date),
+        dueDate: credit.due_date ? formatDate(credit.due_date) : null,
+        billNo: credit.bill_no,
+        invoiceNo: credit.invoice_no,
+        amount: credit.amount.toFixed(2),
+        description: credit.description,
+        billImage: credit.bill_image,
+        hasBillImage: Boolean(credit.bill_image),
+        createdAt: credit.created_at,
+    };
+}
+
 export async function createCreditEntry(
     customerId: number,
     input: CreateCreditInput,
@@ -48,20 +98,19 @@ export async function createCreditEntry(
     if (!customer) {
         throw new CreditServiceError("Customer not found", 404);
     }
-    let creditCreated = false;
-    const entryDate = toDatabaseDate(input.entryDate);
 
+    const entryDate = toDatabaseDate(input.entryDate);
     const dueDate = input.dueDate
         ? toDatabaseDate(input.dueDate)
         : addDays(entryDate, 30);
 
     let permanentImagePath: string | undefined;
     let relativeImagePath: string | null = null;
+    let creditCreated = false;
 
     try {
         if (temporaryImagePath && imageExtension) {
             const filename = `${randomUUID()}.${imageExtension}`;
-
             permanentImagePath = path.join(BILL_DIR, filename);
 
             await fs.promises.rename(
@@ -69,11 +118,7 @@ export async function createCreditEntry(
                 permanentImagePath
             );
 
-            relativeImagePath = path.posix.join(
-                "uploads",
-                "bills",
-                filename
-            );
+            relativeImagePath = `uploads/bills/${filename}`;
         }
 
         const credit = await prisma.credit_entries.create({
@@ -100,48 +145,253 @@ export async function createCreditEntry(
                 created_at: true,
             },
         });
+
         creditCreated = true;
 
-        const customerBalance = await prisma.customer_balance.findFirst({
+        const balanceRecord = await prisma.customer_balance.findFirst({
             where: { id: customerId },
             select: { balance: true },
         });
 
-        const balance = customerBalance?.balance ?? 0;
-
-        const balanceNumber = Number(balance.toString());
-
-        const balanceType =
-            balanceNumber > 0
-                ? "receivable"
-                : balanceNumber < 0
-                    ? "advance"
-                    : "settled";
+        const balance = Number(
+            (balanceRecord?.balance ?? 0).toString()
+        );
 
         return {
-            id: credit.id,
-            customerId: credit.customer_id,
-            entryDate: formatDate(credit.entry_date),
-            dueDate: credit.due_date
-                ? formatDate(credit.due_date)
-                : null,
-            billNo: credit.bill_no,
-            invoiceNo: credit.invoice_no,
-            amount: credit.amount.toFixed(2),
-            description: credit.description,
-            billImage: credit.bill_image,
-            createdAt: credit.created_at,
-            customerBalance: balanceNumber.toFixed(2),
-            balanceType,
+            ...formatCredit(credit),
+            customerBalance: balance.toFixed(2),
+            balanceType: balance > 0
+                ? "receivable"
+                : balance < 0
+                    ? "advance"
+                    : "settled",
         };
     } catch (error) {
-        // Remove the image only if the credit entry was not created.
         if (permanentImagePath && !creditCreated) {
             await fs.promises.unlink(permanentImagePath).catch(() => undefined);
         }
 
         throw error;
     }
+}
+
+export async function getCreditById(
+    customerId: number,
+    creditId: number
+) {
+    const credit = await prisma.credit_entries.findFirst({
+        where: {
+            id: creditId,
+            customer_id: customerId,
+        },
+        select: {
+            id: true,
+            customer_id: true,
+            entry_date: true,
+            due_date: true,
+            bill_no: true,
+            invoice_no: true,
+            amount: true,
+            description: true,
+            bill_image: true,
+            created_at: true,
+        },
+    });
+
+    if (!credit) {
+        throw new CreditServiceError("Credit entry not found", 404);
+    }
+
+    return formatCredit(credit);
+}
+
+export async function updateCreditEntry(
+    customerId: number,
+    creditId: number,
+    input: UpdateCreditInput,
+    userId: number,
+    ipAddress: string | null,
+    temporaryImagePath?: string,
+    imageExtension?: string
+) {
+    const existing = await prisma.credit_entries.findFirst({
+        where: {
+            id: creditId,
+            customer_id: customerId,
+        },
+    });
+
+    if (!existing) {
+        throw new CreditServiceError("Credit entry not found", 404);
+    }
+
+    const nextEntryDate = input.entryDate
+        ? toDatabaseDate(input.entryDate)
+        : existing.entry_date;
+
+    const nextDueDate = input.dueDate !== undefined
+        ? input.dueDate === null
+            ? null
+            : toDatabaseDate(input.dueDate)
+        : existing.due_date;
+
+    if (nextDueDate && nextDueDate < nextEntryDate) {
+        throw new CreditServiceError(
+            "Due date cannot be before entry date",
+            400
+        );
+    }
+
+    if (temporaryImagePath && input.removeBillImage) {
+        throw new CreditServiceError(
+            "Cannot upload and remove a bill image in the same request",
+            400
+        );
+    }
+
+    const oldImagePath = existing.bill_image
+        ? getStoredImagePath(existing.bill_image)
+        : null;
+
+    let newAbsoluteImagePath: string | undefined;
+    let newRelativeImagePath: string | null = null;
+
+    if (temporaryImagePath && imageExtension) {
+        const filename = `${randomUUID()}.${imageExtension}`;
+        newAbsoluteImagePath = path.join(BILL_DIR, filename);
+        newRelativeImagePath = `uploads/bills/${filename}`;
+
+        await fs.promises.rename(
+            temporaryImagePath,
+            newAbsoluteImagePath
+        );
+    }
+
+    const updateData = {
+        ...(input.entryDate !== undefined && {
+            entry_date: nextEntryDate,
+        }),
+        ...(input.dueDate !== undefined && {
+            due_date: nextDueDate,
+        }),
+        ...(input.billNo !== undefined && {
+            bill_no: input.billNo,
+        }),
+        ...(input.invoiceNo !== undefined && {
+            invoice_no: input.invoiceNo,
+        }),
+        ...(input.amount !== undefined && {
+            amount: input.amount,
+        }),
+        ...(input.description !== undefined && {
+            description: input.description,
+        }),
+        ...(newRelativeImagePath && {
+            bill_image: newRelativeImagePath,
+        }),
+        ...(input.removeBillImage && {
+            bill_image: null,
+        }),
+    };
+
+    const oldValues = {
+        entryDate: formatDate(existing.entry_date),
+        dueDate: existing.due_date
+            ? formatDate(existing.due_date)
+            : null,
+        billNo: existing.bill_no,
+        invoiceNo: existing.invoice_no,
+        amount: existing.amount.toFixed(2),
+        description: existing.description,
+        billImage: existing.bill_image,
+    };
+
+    const newValues = {
+        entryDate: formatDate(nextEntryDate),
+        dueDate: nextDueDate ? formatDate(nextDueDate) : null,
+        billNo: input.billNo ?? existing.bill_no,
+        invoiceNo: input.invoiceNo !== undefined
+            ? input.invoiceNo
+            : existing.invoice_no,
+        amount: input.amount ?? existing.amount.toFixed(2),
+        description: input.description !== undefined
+            ? input.description
+            : existing.description,
+        billImage: newRelativeImagePath
+            ?? (input.removeBillImage ? null : existing.bill_image),
+    };
+
+    let updated;
+
+    try {
+        updated = await prisma.$transaction(async (tx) => {
+            const credit = await tx.credit_entries.update({
+                where: { id: creditId },
+                data: updateData,
+                select: {
+                    id: true,
+                    customer_id: true,
+                    entry_date: true,
+                    due_date: true,
+                    bill_no: true,
+                    invoice_no: true,
+                    amount: true,
+                    description: true,
+                    bill_image: true,
+                    created_at: true,
+                },
+            });
+
+            await tx.audit_logs.create({
+                data: {
+                    user_id: userId,
+                    customer_id: customerId,
+                    entity_type: "credit",
+                    entity_id: creditId,
+                    action: "updated",
+                    old_values: JSON.stringify(oldValues),
+                    new_values: JSON.stringify(newValues),
+                    reason: input.reason,
+                    ip_address: ipAddress,
+                },
+            });
+
+            return credit;
+        });
+    } catch (error) {
+        if (newAbsoluteImagePath) {
+            await fs.promises.unlink(newAbsoluteImagePath).catch(() => undefined);
+        }
+
+        throw error;
+    }
+
+    // Delete the previous image only after the database transaction commits.
+    if (
+        oldImagePath &&
+        (newRelativeImagePath || input.removeBillImage)
+    ) {
+        await fs.promises.unlink(oldImagePath).catch(() => undefined);
+    }
+
+    const balanceRecord = await prisma.customer_balance.findFirst({
+        where: { id: customerId },
+        select: { balance: true },
+    });
+
+    const balance = Number(
+        (balanceRecord?.balance ?? 0).toString()
+    );
+
+    return {
+        ...formatCredit(updated),
+        customerBalance: balance.toFixed(2),
+        balanceType: balance > 0
+            ? "receivable"
+            : balance < 0
+                ? "advance"
+                : "settled",
+    };
 }
 
 export async function getCreditImagePath(
@@ -162,22 +412,7 @@ export async function getCreditImagePath(
         throw new CreditServiceError("Bill image not found", 404);
     }
 
-    const filename = path.basename(credit.bill_image);
-
-    // Only allow files stored in the bills directory.
-    if (
-        credit.bill_image !== `uploads/bills/${filename}` ||
-        filename === "." ||
-        filename === ".."
-    ) {
-        throw new CreditServiceError("Invalid bill image path", 400);
-    }
-
-    const imagePath = path.resolve(BILL_DIR, filename);
-
-    if (!imagePath.startsWith(`${BILL_DIR}${path.sep}`)) {
-        throw new CreditServiceError("Invalid bill image path", 400);
-    }
+    const imagePath = getStoredImagePath(credit.bill_image);
 
     try {
         await fs.promises.access(imagePath, fs.constants.R_OK);
