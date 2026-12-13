@@ -4,7 +4,10 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { PublicOnlyRoute } from "./components/PublicOnlyRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import { AddCustomerPage } from "./pages/AddCustomerPage";
 import { AddUserPage } from "./pages/AddUserPage";
+import { CustomerDetailPage } from "./pages/CustomerDetailPage";
+import { CustomersPage } from "./pages/CustomersPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EditUserPage } from "./pages/EditUserPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -31,15 +34,15 @@ function App() {
             >
               <Route element={<DashboardLayout />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/customers" element={<CustomersPage />} />
+                <Route path="/customers/:id" element={<CustomerDetailPage />} />
                 <Route
-                  path="/customers"
                   element={
-                    <ModulePlaceholderPage
-                      title="Customers"
-                      description="Customer profiles, credit limits, and running balances will appear here once connected."
-                    />
+                    <ProtectedRoute allowedRoles={["superadmin", "admin"]} />
                   }
-                />
+                >
+                  <Route path="/customers/new" element={<AddCustomerPage />} />
+                </Route>
                 <Route
                   path="/bulk-entry"
                   element={
