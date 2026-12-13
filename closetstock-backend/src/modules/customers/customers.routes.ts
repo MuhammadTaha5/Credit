@@ -1,26 +1,26 @@
 import { Router } from "express";
 import { authenticate } from "../../middleware/auth.middleware";
 import { authorizeRoles } from "../../middleware/role.middleware";
-
+import creditsRoutes from "../credits/credits.routes";
 import {
     createCustomerController,
     getCustomerDetailsController,
     getCustomerSummaryController,
     getCustomersController,
 } from "./customers.controller";
-
 const router = Router();
 
 router.use(authenticate);
-
-// All authenticated roles can view customers.
 router.use(authorizeRoles("admin", "superadmin", "user"));
 
 router.get("/summary", getCustomerSummaryController);
 router.get("/", getCustomersController);
+
+// Credit routes
+router.use(creditsRoutes);
+
 router.get("/:id", getCustomerDetailsController);
 
-// Only Admin and Superadmin can create customers.
 router.post(
     "/",
     authorizeRoles("admin", "superadmin"),
