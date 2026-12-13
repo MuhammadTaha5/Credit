@@ -1,0 +1,152 @@
+.credit-form-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 22px 24px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.credit-form-card h2 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.25px;
+}
+
+.credit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.credit-form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.ledger-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ledger-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ledger-input-wrap {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ledger-input-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.ledger-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13.5px;
+}
+
+.ledger-input-wrap input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.72;
+}
+
+.ledger-file-wrap {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+}
+
+.ledger-file-wrap input[type="file"] {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.ledger-file-clear {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 3px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ledger-file-clear:hover {
+  color: #dc2626;
+}
+
+.ledger-field-hint {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.ledger-field-words {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.credit-submit-btn {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.credit-submit-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.credit-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+  .credit-form-card {
+    padding: 18px 16px;
+  }
+
+  .credit-form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
