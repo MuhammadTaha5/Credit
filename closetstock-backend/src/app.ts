@@ -6,6 +6,7 @@ import healthRoutes from './routes/health.routes';
 import cookieParser from 'cookie-parser';
 import authRoutes from './modules/auth/auth.routes';
 import usersRoutes from "./modules/users/users.routes";
+import customersRoutes from "./modules/customers/customers.routes";
 
 const app = express();
 
@@ -21,6 +22,7 @@ app.get('/api/v1', (_req, res) => {
 app.use('/api/v1/health', healthRoutes);
 app.use('/api/v1/auth', authRoutes);
 app.use("/api/v1/users", usersRoutes);
+app.use("/api/v1/customers", customersRoutes);
 app.use((_req, res) => {
   res.status(404).json({ success: false, message: 'Route not found' });
 });

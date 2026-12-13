@@ -1,0 +1,71 @@
+
+import { z } from "zod";
+
+const decimalPattern = /^-?\d{1,10}(\.\d{1,2})?$/;
+const nonNegativeDecimalPattern = /^\d{1,10}(\.\d{1,2})?$/;
+
+export const getCustomersQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(10),
+
+    search: z.string().trim().max(100).optional(),
+
+    balanceType: z
+        .enum(["all", "receivable", "advance", "settled"])
+        .default("all"),
+
+    sortBy: z
+        .enum(["name", "balance", "createdAt"])
+        .default("createdAt"),
+
+    sortOrder: z.enum(["asc", "desc"]).default("desc"),
+});
+
+export const customerIdParamSchema = z.object({
+    id: z.coerce.number().int().positive(),
+});
+
+export const createCustomerSchema = z
+    .object({
+        name: z.string().trim().min(2).max(150),
+
+        phone: z.string().trim().min(1).max(20),
+
+        address: z.string().trim().max(255).nullable().optional(),
+
+        openingBalance: z
+            .string()
+            .regex(decimalPattern, "Opening balance must be a valid decimal amount")
+            .default("0.00"),
+
+        openingDate: z
+            .string()
+            .date()
+            .nullable()
+            .optional(),
+
+        creditLimit: z
+            .string()
+            .regex(
+                nonNegativeDecimalPattern,
+                "Credit limit must be zero or a positive decimal amount"
+            )
+            .nullable()
+            .optional(),
+
+        defaultDueDays: z
+            .number()
+            .int()
+            .min(0)
+            .nullable()
+            .optional(),
+    })
+    .strict();
+
+export type GetCustomersQuery = z.infer<
+    typeof getCustomersQuerySchema
+>;
+
+export type CreateCustomerInput = z.infer<
+    typeof createCustomerSchema
+>;

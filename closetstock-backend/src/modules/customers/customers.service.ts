@@ -1,0 +1,239 @@
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "../../config/prisma";
+import type {
+    CreateCustomerInput,
+    GetCustomersQuery,
+} from "./customers.validation";
+
+export class CustomerServiceError extends Error {
+    constructor(
+        public code: string,
+        message: string,
+        public statusCode: number
+    ) {
+        super(message);
+        this.name = "CustomerServiceError";
+    }
+}
+
+function getBalanceType(balance: Prisma.Decimal) {
+    if (balance.greaterThan(0)) return "receivable";
+    if (balance.lessThan(0)) return "advance";
+    return "settled";
+}
+
+function formatMoney(value: Prisma.Decimal | number | string) {
+    return new Prisma.Decimal(value).toFixed(2);
+}
+
+function mapCustomer(customer: any) {
+    const balance = new Prisma.Decimal(customer.balance);
+
+    return {
+        id: customer.id,
+        name: customer.name,
+        phone: customer.phone,
+        address: customer.address,
+        openingBalance: formatMoney(customer.opening_balance),
+        openingDate: customer.opening_date,
+        creditLimit:
+            customer.credit_limit === null
+                ? null
+                : formatMoney(customer.credit_limit),
+        defaultDueDays: customer.default_due_days,
+        createdAt: customer.created_at,
+        balance: balance.toFixed(2),
+        balanceType: getBalanceType(balance),
+    };
+}
+
+// GET /customers/summary
+export async function getCustomerSummary() {
+    const rows = await prisma.$queryRaw<
+        {
+            totalCustomers: bigint;
+            totalReceivable: Prisma.Decimal;
+            totalAdvance: Prisma.Decimal;
+        }[]
+    >`
+    SELECT
+      COUNT(*) AS totalCustomers,
+      COALESCE(
+        SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END),
+        0
+      ) AS totalReceivable,
+      COALESCE(
+        SUM(CASE WHEN balance < 0 THEN ABS(balance) ELSE 0 END),
+        0
+      ) AS totalAdvance
+    FROM customer_balance
+  `;
+
+    const row = rows[0];
+
+    const receivable = new Prisma.Decimal(row.totalReceivable);
+    const advance = new Prisma.Decimal(row.totalAdvance);
+
+    return {
+        totalCustomers: Number(row.totalCustomers),
+        totalReceivable: receivable.toFixed(2),
+        totalAdvance: advance.toFixed(2),
+        netBalance: receivable.minus(advance).toFixed(2),
+    };
+}
+
+// GET /customers
+export async function getCustomers(query: GetCustomersQuery) {
+    const {
+        page,
+        limit,
+        search,
+        balanceType,
+        sortBy,
+        sortOrder,
+    } = query;
+
+    const where: Prisma.customer_balanceWhereInput = {};
+
+    if (search) {
+        where.OR = [
+            { name: { contains: search } },
+            { phone: { contains: search } },
+        ];
+    }
+
+    if (balanceType === "receivable") {
+        where.balance = { gt: new Prisma.Decimal(0) };
+    } else if (balanceType === "advance") {
+        where.balance = { lt: new Prisma.Decimal(0) };
+    } else if (balanceType === "settled") {
+        where.balance = { equals: new Prisma.Decimal(0) };
+    }
+
+    const orderBy: Prisma.customer_balanceOrderByWithRelationInput =
+        sortBy === "name"
+            ? { name: sortOrder }
+            : sortBy === "balance"
+                ? { balance: sortOrder }
+                : { created_at: sortOrder };
+
+    const skip = (page - 1) * limit;
+
+    const [customers, total] = await prisma.$transaction([
+        prisma.customer_balance.findMany({
+            where,
+            orderBy,
+            skip,
+            take: limit,
+        }),
+        prisma.customer_balance.count({ where }),
+    ]);
+
+    return {
+        customers: customers.map((customer) => ({
+            id: customer.id,
+            name: customer.name,
+            phone: customer.phone,
+            address: customer.address,
+            balance: formatMoney(customer.balance),
+            balanceType: getBalanceType(customer.balance),
+            createdAt: customer.created_at,
+        })),
+        pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit),
+        },
+    };
+}
+
+// GET /customers/:id
+export async function getCustomerById(id: number) {
+    const customer = await prisma.customer_balance.findFirst({
+        where: { id },
+    });
+
+    if (!customer) {
+        throw new CustomerServiceError(
+            "CUSTOMER_NOT_FOUND",
+            "Customer not found",
+            404
+        );
+    }
+
+    return mapCustomer(customer);
+}
+
+// POST /customers
+export async function createCustomer(input: CreateCustomerInput) {
+    const phone = input.phone.trim();
+
+    const existingCustomer = await prisma.customers.findUnique({
+        where: { phone },
+        select: { id: true },
+    });
+
+    if (existingCustomer) {
+        throw new CustomerServiceError(
+            "PHONE_ALREADY_EXISTS",
+            "A customer with this phone number already exists",
+            409
+        );
+    }
+
+    try {
+        const customer = await prisma.customers.create({
+            data: {
+                name: input.name.trim(),
+                phone,
+                address: input.address?.trim() || null,
+                opening_balance: new Prisma.Decimal(input.openingBalance),
+                opening_date: input.openingDate
+                    ? new Date(`${input.openingDate}T00:00:00.000Z`)
+                    : null,
+                credit_limit:
+                    input.creditLimit == null
+                        ? null
+                        : new Prisma.Decimal(input.creditLimit),
+                default_due_days: input.defaultDueDays ?? null,
+            },
+            select: {
+                id: true,
+            },
+        });
+
+        // Read the newly calculated balance from the existing SQL view.
+        const createdCustomer = await prisma.customer_balance.findFirst({
+            where: { id: customer.id },
+        });
+
+        if (!createdCustomer) {
+            throw new Error(
+                "Customer was created, but its balance view record could not be read"
+            );
+        }
+
+        return {
+            id: createdCustomer.id,
+            name: createdCustomer.name,
+            phone: createdCustomer.phone,
+            balance: formatMoney(createdCustomer.balance),
+            balanceType: getBalanceType(createdCustomer.balance),
+        };
+    } catch (error) {
+        if (
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2002"
+        ) {
+            throw new CustomerServiceError(
+                "PHONE_ALREADY_EXISTS",
+                "A customer with this phone number already exists",
+                409
+            );
+        }
+
+        throw error;
+    }
+}
