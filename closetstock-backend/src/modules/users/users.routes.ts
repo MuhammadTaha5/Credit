@@ -8,6 +8,7 @@ import {
     updateUserRole,
     updateUserPassword,
     updateUserAccountStatus,
+    createNewUser,
 } from "./users.controller";
 
 import { authenticate } from "../../middleware/auth.middleware";
@@ -23,6 +24,12 @@ router.get(
     "/",
     authorizeRoles("superadmin", "admin"),
     getAllUsers
+);
+// Superadmin only: create a new user.
+router.post(
+    "/",
+    authorizeRoles("superadmin"),
+    createNewUser
 );
 
 router.get(
@@ -55,5 +62,6 @@ router.patch(
     authorizeRoles("superadmin"),
     updateUserAccountStatus
 );
+
 
 export default router;

@@ -8,6 +8,7 @@ import {
     changeUserRoleSchema,
     resetUserPasswordSchema,
     updateUserStatusSchema,
+    createUserSchema,
 } from "./users.validation";
 
 import {
@@ -17,6 +18,7 @@ import {
     changeUserRole,
     resetUserPassword,
     updateUserStatus,
+    createUser,
     UserManagementError,
 } from "./users.service";
 
@@ -263,5 +265,34 @@ export async function updateUserAccountStatus(
         });
     } catch (error) {
         return handleError(res, error, "Update user status");
+    }
+}
+
+// --------------------------------------------------
+// CREATE USER
+// POST /api/v1/users
+// --------------------------------------------------
+
+export async function createNewUser(req: Request, res: Response) {
+    const validation = createUserSchema.safeParse(req.body);
+
+    if (!validation.success) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid user information",
+            errors: validation.error.flatten().fieldErrors,
+        });
+    }
+
+    try {
+        const user = await createUser(validation.data);
+
+        return res.status(201).json({
+            success: true,
+            message: "User account created successfully",
+            data: { user },
+        });
+    } catch (error) {
+        return handleError(res, error, "Create user");
     }
 }

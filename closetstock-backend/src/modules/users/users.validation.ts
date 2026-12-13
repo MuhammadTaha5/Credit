@@ -61,3 +61,35 @@ export const updateUserStatusSchema = z.object({
 }).strict();
 
 export type GetUsersQuery = z.infer<typeof getUsersQuerySchema>;
+
+export const createUserSchema = z.object({
+    username: z.string()
+        .trim()
+        .min(3, "Username must contain at least 3 characters")
+        .max(50, "Username cannot exceed 50 characters")
+        .regex(
+            /^[a-zA-Z0-9_.-]+$/,
+            "Username can only contain letters, numbers, dots, underscores, and hyphens"
+        ),
+
+    password: z.string()
+        .min(8, "Password must contain at least 8 characters")
+        .max(128, "Password cannot exceed 128 characters"),
+
+    confirmPassword: z.string()
+        .min(8, "Confirm password must contain at least 8 characters")
+        .max(128),
+
+    role: z.enum(["superadmin", "admin", "user"]),
+})
+    .strict()
+    .refine(
+        (data) => data.password === data.confirmPassword,
+        {
+            message: "Passwords do not match",
+            path: ["confirmPassword"],
+        }
+    );
+
+export type CreateUserInput = z.infer<typeof createUserSchema>;
+

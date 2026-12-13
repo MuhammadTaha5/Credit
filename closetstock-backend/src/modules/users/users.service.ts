@@ -1,6 +1,7 @@
-
-import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { Prisma } from "@prisma/client";
+import type { CreateUserInput } from "./users.validation";
+
 
 import { prisma } from "../../config/prisma";
 import type { GetUsersQuery } from "./users.validation";
@@ -353,4 +354,97 @@ export async function updateUserStatus(
     });
 
     return mapUser(updatedUser);
+}
+
+// --------------------------------------------------
+// 7. CREATE USER
+// --------------------------------------------------
+
+export async function createUser(input: CreateUserInput) {
+    const username = input.username.trim();
+
+    // Hash before entering the database transaction.
+    const passwordHash = await bcrypt.hash(input.password, 12);
+
+    // Retry serialization conflicts caused by simultaneous user creation.
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+            return await prisma.$transaction(
+                async (tx) => {
+                    // Check username availability inside the transaction.
+                    const existingUser = await tx.users.findFirst({
+                        where: { username },
+                        select: { id: true },
+                    });
+
+                    if (existingUser) {
+                        throw new UserManagementError(
+                            "USERNAME_ALREADY_EXISTS",
+                            "This username is already in use",
+                            409
+                        );
+                    }
+
+                    // Your existing users.id column has no AUTO_INCREMENT.
+                    // Allocate the next ID inside a serializable transaction.
+                    const lastUser = await tx.users.findFirst({
+                        orderBy: { id: "desc" },
+                        select: { id: true },
+                    });
+
+                    const nextId = (lastUser?.id ?? -1) + 1;
+
+                    const user = await tx.users.create({
+                        data: {
+                            id: nextId,
+                            username,
+                            full_name: username,
+                            password_hash: passwordHash,
+                            role: input.role,
+                            is_active: true,
+                        },
+                        select: publicUserSelect,
+                    });
+
+                    return mapUser(user);
+                },
+                {
+                    isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+                }
+            );
+        } catch (error) {
+            if (error instanceof UserManagementError) {
+                throw error;
+            }
+
+            // Retry transaction conflicts.
+            if (
+                error instanceof Prisma.PrismaClientKnownRequestError &&
+                error.code === "P2034" &&
+                attempt < 3
+            ) {
+                continue;
+            }
+
+            // Handle a database uniqueness constraint if one exists.
+            if (
+                error instanceof Prisma.PrismaClientKnownRequestError &&
+                error.code === "P2002"
+            ) {
+                throw new UserManagementError(
+                    "USERNAME_ALREADY_EXISTS",
+                    "This username is already in use",
+                    409
+                );
+            }
+
+            throw error;
+        }
+    }
+
+    throw new UserManagementError(
+        "USER_CREATION_CONFLICT",
+        "Unable to create the account due to a database conflict. Please try again.",
+        409
+    );
 }
