@@ -298,3 +298,293 @@ export function exportCustomerLedgerExcel({
 
   triggerDownload(blob, getSafeFileName(customer.name, "xls"));
 }
+
+function formatPrintPkr(value: string | number): string {
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) return "0";
+  const neg = num < 0;
+  const abs = Math.abs(num);
+  const hasPaise = Math.round(abs * 100) % 100 !== 0;
+  const formatted = abs.toLocaleString("en-IN", {
+    minimumFractionDigits: hasPaise ? 2 : 0,
+    maximumFractionDigits: hasPaise ? 2 : 0,
+  });
+  return `${neg ? "-" : ""}${formatted}`;
+}
+
+export function printCustomerLedger({
+  customer,
+  ledger,
+  preparedBy,
+}: LedgerExportParams) {
+  const printWindow = window.open("", "_blank", "width=960,height=800");
+  if (!printWindow) {
+    window.print();
+    return;
+  }
+
+  const logoUrl = `${window.location.origin}/logo.png`;
+  const closingBalance = Number(ledger.summary.closingBalance);
+  const openingBal = Number(customer.openingBalance);
+  const totalDebit = Number(ledger.summary.totalDebit);
+  const totalCredit = Number(ledger.summary.totalCredit);
+
+  const closingWordsBase =
+    amountToEnglishWords(ledger.summary.closingBalance) || "Zero rupees";
+  const closingWords =
+    closingBalance < 0
+      ? `${closingWordsBase} (in advance)`
+      : `${closingWordsBase} only`;
+
+  const issuedDate = new Date().toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const generatedAt = formatStatementDate();
+
+  const rowsHtml =
+    ledger.transactions.length === 0
+      ? `<tr><td colspan="7" style="text-align:center;color:#64748b;padding:24px;font-style:italic">No transactions in the selected period.</td></tr>`
+      : ledger.transactions
+          .map((tx, index) => {
+            const isOpening = tx.type === "opening";
+            const isCredit = tx.type === "credit";
+            const debitNum = Number(tx.debit);
+            const creditNum = Number(tx.credit);
+
+            return `
+        <tr class="${isOpening ? "opening" : ""}">
+          <td class="center">${isOpening ? 0 : index + 1}</td>
+          <td class="date">${escapeHtml(formatDueDate(tx.date))}</td>
+          <td><span class="type-tag ${tx.type}">${escapeHtml(
+              isOpening ? "Opening Balance" : isCredit ? "Credit" : "Payment"
+            )}</span></td>
+          <td>${escapeHtml(tx.billNo || "—")}</td>
+          <td class="num amount-debit">${debitNum > 0 ? escapeHtml(formatPrintPkr(debitNum)) : ""}</td>
+          <td class="num amount-credit">${creditNum > 0 ? escapeHtml(formatPrintPkr(creditNum)) : ""}</td>
+          <td class="num balance">${escapeHtml(formatPrintPkr(tx.balance))}</td>
+        </tr>`;
+          })
+          .join("");
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ledger Statement — ${escapeHtml(customer.name)}</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ink: #0f172a; --ink-2: #334155; --ink-3: #64748b;
+  --line: #cbd5e1; --line-2: #e2e8f0; --line-soft: #f1f5f9;
+  --head-bg: #f1f5f9; --debit: #991b1b; --credit: #166534; --paper: #ffffff;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  font-size: 13.5px; line-height: 1.5; color: var(--ink);
+  background: #e5e7eb; padding: 24px 16px 40px;
+}
+.actions {
+  max-width: 900px; margin: 0 auto 16px; display: flex; gap: 8px; justify-content: flex-end;
+}
+.actions button {
+  padding: 9px 18px; border-radius: 6px; border: 1px solid transparent;
+  font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+}
+.actions .primary { background: var(--ink); color: #fff; }
+.actions .ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+.sheet {
+  max-width: 900px; margin: 0 auto; background: var(--paper);
+  padding: 44px 48px 36px; box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 8px 32px rgba(15,23,42,.06);
+}
+.doc-header {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 32px; padding-bottom: 20px; border-bottom: 2px solid var(--ink); margin-bottom: 24px;
+}
+.brand { display: flex; align-items: center; gap: 16px; }
+.brand .logo { max-height: 64px; max-width: 170px; width: auto; object-fit: contain; }
+.brand-name { font-family: Georgia, serif; font-size: 22px; font-weight: 700; color: var(--ink); }
+.doc-meta { text-align: right; }
+.doc-type { font-family: Georgia, serif; font-size: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; }
+.doc-type-sub { font-size: 11px; color: var(--ink-3); font-style: italic; margin-top: 2px; }
+.doc-ref-line { font-size: 11px; color: var(--ink-2); margin-top: 10px; }
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 24px; }
+.info-label { font-size: 9.5px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: 1.1px; margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+.info-name { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.info-line { font-size: 12px; color: var(--ink-2); line-height: 1.65; }
+.info-line.muted { color: var(--ink-3); font-size: 11.5px; margin-top: 4px; }
+.kv { display: flex; font-size: 12px; line-height: 1.85; }
+.kv .k { color: var(--ink-3); width: 92px; font-size: 11.5px; }
+.kv .v { color: var(--ink-2); font-weight: 600; }
+.summary-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); margin-bottom: 22px;
+}
+.sum-item { padding: 14px 16px; border-right: 1px solid var(--line); }
+.sum-item:last-child { border-right: 0; }
+.sum-label { font-size: 9.5px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 7px; }
+.sum-value { font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; }
+.sum-value .curr { font-size: 11px; font-weight: 600; color: var(--ink-3); margin-right: 4px; }
+.sum-item.closing .sum-value.dr { color: var(--debit); }
+.sum-item.closing .sum-value.cr { color: var(--credit); }
+table.ledger { width: 100%; border-collapse: collapse; font-size: 12px; border: 1px solid var(--line); margin-bottom: 22px; }
+table.ledger thead th {
+  background: var(--head-bg); padding: 9px 10px; font-size: 9.5px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.6px; text-align: left;
+  border-bottom: 1.5px solid var(--line); border-right: 1px solid var(--line-2);
+}
+table.ledger thead th.num { text-align: right; }
+table.ledger thead th.center { text-align: center; }
+table.ledger tbody td { padding: 8px 10px; border-bottom: 1px solid var(--line-2); border-right: 1px solid var(--line-2); }
+table.ledger tbody td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.ledger tbody td.center { text-align: center; }
+table.ledger tbody td.date { white-space: nowrap; font-size: 11.5px; color: var(--ink-2); }
+table.ledger tbody td.amount-debit { color: var(--debit); font-weight: 600; }
+table.ledger tbody td.amount-credit { color: var(--credit); font-weight: 600; }
+table.ledger tbody td.balance { font-weight: 700; }
+table.ledger tbody tr.opening { background: var(--line-soft); font-style: italic; color: var(--ink-3); }
+table.ledger tfoot td { padding: 11px 10px; background: var(--head-bg); border-top: 1.5px solid var(--line); font-size: 11px; font-weight: 700; }
+table.ledger tfoot td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.type-tag { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+.type-tag.credit { color: #7c2d12; }
+.type-tag.payment { color: #14532d; }
+.type-tag.opening { color: var(--ink-3); font-style: italic; }
+.words-block {
+  padding: 14px 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink);
+  display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 40px;
+}
+.words-label { font-size: 9.5px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: 1.1px; margin-bottom: 5px; }
+.words-value { font-family: Georgia, serif; font-size: 15px; font-style: italic; }
+.words-amount { font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 700; white-space: nowrap; }
+.signatures { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 40px; margin: 54px 0 26px; }
+.sig-col { text-align: center; }
+.sig-line { border-top: 1px solid var(--ink-2); margin-bottom: 8px; padding-top: 8px; }
+.sig-label { font-size: 10.5px; font-weight: 600; color: var(--ink-3); }
+.doc-footer { padding-top: 14px; border-top: 1px solid var(--line); font-size: 10px; color: var(--ink-3); }
+.footer-meta { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 8px; }
+.footer-legal { padding-top: 10px; border-top: 1px dashed var(--line); text-align: center; font-style: italic; font-size: 9.5px; }
+@page { size: A4; margin: 14mm 12mm 16mm 12mm; }
+@media print {
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { background: #fff !important; padding: 0 !important; }
+  .sheet { box-shadow: none !important; margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+  .actions { display: none !important; }
+}
+</style>
+</head>
+<body>
+  <div class="actions">
+    <button class="ghost" onclick="window.close()">Close</button>
+    <button class="primary" onclick="window.print()">🖨 Print Statement</button>
+  </div>
+  <div class="sheet">
+    <div class="doc-header">
+      <div class="brand">
+        <img src="${escapeHtml(logoUrl)}" class="logo" alt="Khadija's" onerror="this.style.display='none'">
+        <div class="brand-name">Khadija's</div>
+      </div>
+      <div class="doc-meta">
+        <div class="doc-type">Customer Ledger</div>
+        <div class="doc-type-sub">Statement of Account</div>
+        <div class="doc-ref-line"><b>Issued:</b> ${escapeHtml(issuedDate)}</div>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div>
+        <div class="info-label">Statement For</div>
+        <div class="info-name">${escapeHtml(customer.name)}</div>
+        ${customer.phone ? `<div class="info-line">${escapeHtml(customer.phone)}</div>` : ""}
+        ${customer.address ? `<div class="info-line">${escapeHtml(customer.address)}</div>` : ""}
+        <div class="info-line muted">Account Ref: #${String(customer.id).padStart(4, "0")}</div>
+      </div>
+      <div>
+        <div class="info-label">Statement Details</div>
+        <div class="kv"><span class="k">From</span><span class="v">Inception</span></div>
+        <div class="kv"><span class="k">To</span><span class="v">${escapeHtml(issuedDate)}</span></div>
+        <div class="kv"><span class="k">Prepared By</span><span class="v">${escapeHtml(preparedBy)}</span></div>
+      </div>
+    </div>
+
+    <div class="summary-grid">
+      <div class="sum-item">
+        <div class="sum-label">Opening Balance</div>
+        <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(openingBal)))}${openingBal < 0 ? " CR" : ""}</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">Total Debit (Bills)</div>
+        <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(totalDebit))}</div>
+      </div>
+      <div class="sum-item">
+        <div class="sum-label">Total Credit (Payments)</div>
+        <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(totalCredit))}</div>
+      </div>
+      <div class="sum-item closing">
+        <div class="sum-label">Closing Balance</div>
+        <div class="sum-value ${closingBalance > 0 ? "dr" : closingBalance < 0 ? "cr" : ""}">
+          <span class="curr">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(closingBalance)))}${closingBalance < 0 ? " CR" : ""}
+        </div>
+      </div>
+    </div>
+
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th style="width:32px" class="center">#</th>
+          <th style="width:95px">Date</th>
+          <th style="width:110px">Type</th>
+          <th>Bill / Reference</th>
+          <th style="width:110px" class="num">Debit (Rs)</th>
+          <th style="width:110px" class="num">Credit (Rs)</th>
+          <th style="width:120px" class="num">Balance (Rs)</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+      <tfoot>
+        <tr>
+          <td colspan="4" style="text-align:right;padding-right:16px">Closing Balance</td>
+          <td class="num">${totalDebit > 0 ? escapeHtml(formatPrintPkr(totalDebit)) : ""}</td>
+          <td class="num">${totalCredit > 0 ? escapeHtml(formatPrintPkr(totalCredit)) : ""}</td>
+          <td class="num"><span style="font-size:10px;color:#64748b;margin-right:4px">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(closingBalance)))}${closingBalance < 0 ? " CR" : ""}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="words-block">
+      <div>
+        <div class="words-label">Amount in Words</div>
+        <div class="words-value">${escapeHtml(closingWords)}</div>
+      </div>
+      <div class="words-amount">Rs ${escapeHtml(formatPrintPkr(Math.abs(closingBalance)))}${closingBalance < 0 ? " CR" : ""}</div>
+    </div>
+
+    <div class="signatures">
+      <div class="sig-col"><div class="sig-line"></div><div class="sig-label">Customer Signature</div></div>
+      <div class="sig-col"><div class="sig-line"></div><div class="sig-label">Prepared By — ${escapeHtml(preparedBy)}</div></div>
+      <div class="sig-col"><div class="sig-line"></div><div class="sig-label">Authorized Signatory</div></div>
+    </div>
+
+    <div class="doc-footer">
+      <div class="footer-meta">
+        <div><span><b>Total Entries:</b> ${ledger.transactions.length}</span> &nbsp;&nbsp; <span><b>Currency:</b> PKR</span></div>
+        <div><span><b>Generated:</b> ${escapeHtml(generatedAt)}</span></div>
+      </div>
+      <div class="footer-legal">
+        This is a computer-generated statement and does not require a physical signature.
+        Please report any discrepancies within 7 days of issuance.
+        E.&nbsp;O.&nbsp;E. — Subject to Lahore jurisdiction.
+      </div>
+    </div>
+  </div>
+  <script>
+    window.addEventListener('load', () => setTimeout(() => window.print(), 300));
+  </script>
+</body>
+</html>`;
+
+  printWindow.document.open();
+  printWindow.document.write(html);
+  printWindow.document.close();
+}

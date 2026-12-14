@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Download, FileSpreadsheet, Printer } from "lucide-react";
+import { ArrowLeft, Download, FileSpreadsheet, MessageCircle, Printer } from "lucide-react";
 import { getApiErrorMessage } from "../api/client";
 import { getCustomerByIdRequest } from "../api/customers";
 import { getCustomerLedgerRequest } from "../api/ledger";
@@ -14,6 +14,7 @@ import { formatRs } from "../utils/amountInWords";
 import {
   exportCustomerLedgerCsv,
   exportCustomerLedgerExcel,
+  printCustomerLedger,
 } from "../utils/ledgerExport";
 import "./CustomerDetailPage.css";
 
@@ -22,6 +23,33 @@ function formatDate(value: string | null): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toISOString().slice(0, 10);
+}
+
+function buildWhatsAppUrl(phone: string, name: string, balance: string): string | null {
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return null;
+
+  const waNumber =
+    digits.startsWith("0") && digits.length >= 10
+      ? `92${digits.slice(1)}`
+      : digits;
+
+  const message =
+    `Assalam-o-Alaikum ${name},\n\n` +
+    `Aap ka Khadija's par baqaya balance ${formatRs(balance)} hai.\n\n` +
+    `Shukriya,\nKhadija's`;
+
+  return `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
+}
+
+function formatSignedRs(value: number): string {
+  if (value < 0) {
+    return `Rs -${Math.abs(value).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+  return formatRs(value);
 }
 
 export function CustomerDetailPage() {
@@ -33,7 +61,9 @@ export function CustomerDetailPage() {
   const [customer, setCustomer] = useState<CustomerDetail | null>(null);
   const [loading, setLoading] = useState(isValidId);
   const [ledgerRefreshTick, setLedgerRefreshTick] = useState(0);
-  const [exporting, setExporting] = useState<"csv" | "xls" | null>(null);
+  const [exporting, setExporting] = useState<"csv" | "xls" | "print" | null>(
+    null
+  );
   const [error, setError] = useState(
     isValidId ? "" : "Invalid customer ID."
   );
@@ -79,7 +109,7 @@ export function CustomerDetailPage() {
     setLedgerRefreshTick((prev) => prev + 1);
   };
 
-  const handleExport = async (format: "csv" | "xls") => {
+  const handleExport = async (format: "csv" | "xls" | "print") => {
     if (!customer || exporting) return;
     setExporting(format);
 
@@ -93,8 +123,10 @@ export function CustomerDetailPage() {
 
       if (format === "xls") {
         exportCustomerLedgerExcel({ customer, ledger, preparedBy });
-      } else {
+      } else if (format === "csv") {
         exportCustomerLedgerCsv({ customer, ledger, preparedBy });
+      } else {
+        printCustomerLedger({ customer, ledger, preparedBy });
       }
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to export customer ledger."));
@@ -131,12 +163,38 @@ export function CustomerDetailPage() {
     );
   }
 
+  const waUrl = buildWhatsAppUrl(
+    customer.phone,
+    customer.name,
+    customer.balance
+  );
+
+  const creditLimitNum =
+    customer.creditLimit !== null ? Number(customer.creditLimit) : null;
+  const balanceNum = Number(customer.balance);
+  const availableCredit =
+    creditLimitNum !== null ? creditLimitNum - balanceNum : null;
+  const usedRatio =
+    creditLimitNum !== null && creditLimitNum > 0
+      ? Math.min(100, Math.max(0, (balanceNum / creditLimitNum) * 100))
+      : 0;
+  const fillVariant =
+    creditLimitNum !== null && balanceNum > creditLimitNum
+      ? "over"
+      : usedRatio >= 80
+        ? "warn"
+        : "ok";
+  const fillWidth = balanceNum <= 0 ? 100 : usedRatio;
+
   return (
     <div className="customer-detail-page">
       <header className="customer-detail-header">
         <div>
           <h1>{customer.name}</h1>
-          <span className="customer-detail-phone">{customer.phone}</span>
+          <span className="customer-detail-phone">
+            {customer.phone}
+            {customer.address ? ` · ${customer.address}` : ""}
+          </span>
         </div>
 
         <div className="customer-detail-right">
@@ -150,7 +208,39 @@ export function CustomerDetailPage() {
             />
           </div>
 
+          {creditLimitNum !== null && creditLimitNum > 0 && availableCredit !== null && (
+            <div className="credit-limit-box">
+              <span className="credit-limit-label">CREDIT LIMIT</span>
+              <span className="credit-limit-values">
+                {formatSignedRs(balanceNum)} / {formatRs(creditLimitNum)}
+              </span>
+              <div className="credit-limit-track">
+                <div
+                  className={`credit-limit-fill credit-limit-fill--${fillVariant}`}
+                  style={{ width: `${fillWidth}%` }}
+                />
+              </div>
+              <span className="credit-limit-avail">
+                {availableCredit >= 0
+                  ? `Available: ${formatRs(availableCredit)}`
+                  : `Over limit by: ${formatRs(Math.abs(availableCredit))}`}
+              </span>
+            </div>
+          )}
+
           <div className="customer-detail-tools">
+            {waUrl && (
+              <a
+                href={waUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="detail-tool-btn detail-tool-btn--whatsapp"
+              >
+                <MessageCircle size={13} />
+                <span>WhatsApp</span>
+              </a>
+            )}
+
             <button
               type="button"
               className="detail-tool-btn detail-tool-btn--excel"
@@ -174,10 +264,11 @@ export function CustomerDetailPage() {
             <button
               type="button"
               className="detail-tool-btn detail-tool-btn--print"
-              onClick={() => window.print()}
+              onClick={() => void handleExport("print")}
+              disabled={exporting !== null}
             >
               <Printer size={13} />
-              <span>Print</span>
+              <span>{exporting === "print" ? "Preparing..." : "Print"}</span>
             </button>
           </div>
         </div>

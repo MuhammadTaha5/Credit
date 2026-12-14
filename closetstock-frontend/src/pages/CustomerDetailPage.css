@@ -85,12 +85,77 @@
   cursor: not-allowed;
 }
 
+.detail-tool-btn--whatsapp {
+  background: #25d366;
+  text-decoration: none;
+}
+
 .detail-tool-btn--excel {
   background: #15803d;
 }
 
 .detail-tool-btn--csv {
   background: #4b5563;
+}
+
+/* Credit Limit Box */
+.credit-limit-box {
+  width: 280px;
+  max-width: 100%;
+  background: var(--page-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.credit-limit-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  color: var(--text-secondary);
+}
+
+.credit-limit-values {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.credit-limit-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border-color);
+  overflow: hidden;
+}
+
+.credit-limit-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.credit-limit-fill--ok {
+  background: #15803d;
+}
+
+.credit-limit-fill--warn {
+  background: #d97706;
+}
+
+.credit-limit-fill--over {
+  background: #dc2626;
+}
+
+.credit-limit-avail {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .detail-tool-btn--print {
