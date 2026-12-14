@@ -44,3 +44,17 @@ export function resolveLedgerProofUrl(proofPath: string): string {
     return proofPath;
   }
 }
+
+export async function fetchLedgerProofBlobUrl(
+  proofPath: string
+): Promise<string> {
+  const normalizedPath = proofPath.startsWith("/api/v1/")
+    ? proofPath.slice("/api/v1".length)
+    : proofPath;
+
+  const response = await apiClient.get<Blob>(normalizedPath, {
+    responseType: "blob",
+  });
+
+  return URL.createObjectURL(response.data);
+}

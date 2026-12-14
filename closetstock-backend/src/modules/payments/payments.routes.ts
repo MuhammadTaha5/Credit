@@ -3,6 +3,9 @@ import { Router } from "express";
 import {
     createPaymentsController,
 } from "./payments.controller";
+import {
+    getPaymentProofController
+} from "./payments.controller"
 
 import {
     uploadPaymentProofs,
@@ -16,6 +19,10 @@ router.post(
     "/:customerId/payments",
     uploadPaymentProofs,
     createPaymentsController
+);
+router.get(
+    "/:customerId/payments/:paymentId/image",
+    getPaymentProofController
 );
 
 export default router;

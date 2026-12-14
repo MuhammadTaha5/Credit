@@ -357,3 +357,50 @@ export async function createPayments(input: CreatePaymentsServiceInput) {
         throw error;
     }
 }
+export class PaymentProofNotFoundError extends Error {
+    constructor() {
+        super("Payment proof image not found");
+        this.name = "PaymentProofNotFoundError";
+    }
+}
+
+export async function getPaymentProofFile(
+    customerId: number,
+    paymentId: number
+): Promise<string> {
+    const payment = await prisma.payments.findFirst({
+        where: {
+            id: paymentId,
+            customer_id: customerId,
+        },
+        select: {
+            proof_image: true,
+        },
+    });
+
+    if (!payment?.proof_image) {
+        throw new PaymentProofNotFoundError();
+    }
+
+    const proofDirectory = path.resolve(
+        process.cwd(),
+        "uploads/payment-proofs"
+    );
+
+    // Only allow filenames stored inside the payment proof directory.
+    const filename = path.basename(payment.proof_image);
+    const absolutePath = path.resolve(proofDirectory, filename);
+
+    if (path.dirname(absolutePath) !== proofDirectory) {
+        throw new PaymentProofNotFoundError();
+    }
+
+    try {
+        await fs.promises.access(absolutePath);
+    } catch {
+        throw new PaymentProofNotFoundError();
+    }
+
+    return absolutePath;
+}
+

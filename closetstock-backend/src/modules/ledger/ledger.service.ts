@@ -214,7 +214,9 @@ export async function getCustomerLedger(
             status: null,
             // Payment proof URL will be populated when the authenticated
             // payment-proof image endpoint is registered.
-            proofUrl: null,
+            proofUrl: payment.proof_image
+                ? `/api/v1/customers/${customerId}/payments/${payment.id}/image`
+                : null,
             sortId: payment.id,
         });
     }

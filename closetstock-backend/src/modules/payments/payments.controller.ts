@@ -14,6 +14,10 @@ import {
     validatePaymentProof,
     deleteTemporaryPaymentProof,
 } from "./payments.upload";
+import {
+    getPaymentProofFile,
+    PaymentProofNotFoundError,
+} from "./payments.service";
 
 function getUploadedFiles(req: Request): Express.Multer.File[] {
     return (req.files ?? []) as Express.Multer.File[];
@@ -142,5 +146,67 @@ export async function createPaymentsController(
                 deleteTemporaryPaymentProof(file.path)
             )
         );
+    }
+}
+export async function getPaymentProofController(
+    req: Request,
+    res: Response
+): Promise<void> {
+    try {
+        const customerId = Number(req.params.customerId);
+        const paymentId = Number(req.params.paymentId);
+
+        if (
+            !Number.isInteger(customerId) ||
+            customerId <= 0 ||
+            !Number.isInteger(paymentId) ||
+            paymentId <= 0
+        ) {
+            res.status(400).json({
+                success: false,
+                message: "Invalid customer or payment ID",
+            });
+            return;
+        }
+
+        const imagePath = await getPaymentProofFile(
+            customerId,
+            paymentId
+        );
+
+        res.sendFile(
+            imagePath,
+            {
+                headers: {
+                    "Cache-Control": "private, no-store",
+                    "X-Content-Type-Options": "nosniff",
+                },
+            },
+            (error) => {
+                if (error && !res.headersSent) {
+                    res.status(404).json({
+                        success: false,
+                        message: "Payment proof image could not be retrieved",
+                    });
+                }
+            }
+        );
+    } catch (error) {
+        if (error instanceof PaymentProofNotFoundError) {
+            res.status(404).json({
+                success: false,
+                message: error.message,
+            });
+            return;
+        }
+
+        console.error("Get payment proof error:", error);
+
+        if (!res.headersSent) {
+            res.status(500).json({
+                success: false,
+                message: "Failed to retrieve payment proof image",
+            });
+        }
     }
 }

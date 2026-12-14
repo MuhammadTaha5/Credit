@@ -9,8 +9,8 @@ import {
 } from "lucide-react";
 import { getApiErrorMessage } from "../api/client";
 import {
+  fetchLedgerProofBlobUrl,
   getCustomerLedgerRequest,
-  resolveLedgerProofUrl,
 } from "../api/ledger";
 import type {
   CreditPaymentStatus,
@@ -82,6 +82,8 @@ export function CustomerLedger({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [evidenceTx, setEvidenceTx] = useState<LedgerTransaction | null>(null);
+  const [proofBlobUrl, setProofBlobUrl] = useState("");
+  const [proofLoading, setProofLoading] = useState(false);
   const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
@@ -138,6 +140,46 @@ export function CustomerLedger({
     return () => document.removeEventListener("keydown", handleEscape);
   }, [evidenceTx]);
 
+  useEffect(() => {
+    const proofPath = evidenceTx?.proofUrl;
+    if (!proofPath) {
+      return;
+    }
+
+    let active = true;
+    let createdUrl = "";
+
+    const loadProof = async () => {
+      try {
+        const url = await fetchLedgerProofBlobUrl(proofPath);
+        if (active) {
+          createdUrl = url;
+          setProofBlobUrl(url);
+          setImageError(false);
+        } else {
+          URL.revokeObjectURL(url);
+        }
+      } catch {
+        if (active) {
+          setImageError(true);
+        }
+      } finally {
+        if (active) {
+          setProofLoading(false);
+        }
+      }
+    };
+
+    void loadProof();
+
+    return () => {
+      active = false;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
+    };
+  }, [evidenceTx]);
+
   const handleFilterSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (fromInput && toInput && fromInput > toInput) {
@@ -165,7 +207,16 @@ export function CustomerLedger({
 
   const openEvidenceModal = (tx: LedgerTransaction) => {
     setImageError(false);
+    setProofBlobUrl("");
+    setProofLoading(true);
     setEvidenceTx(tx);
+  };
+
+  const closeEvidenceModal = () => {
+    setEvidenceTx(null);
+    setProofBlobUrl("");
+    setProofLoading(false);
+    setImageError(false);
   };
 
   const hasActiveFilters = Boolean(
@@ -180,9 +231,6 @@ export function CustomerLedger({
     pagination.page * pagination.limit,
     pagination.totalRecords
   );
-
-  const resolvedProofUrl =
-    evidenceTx?.proofUrl ? resolveLedgerProofUrl(evidenceTx.proofUrl) : "";
 
   return (
     <section className="ledger-card">
@@ -515,7 +563,7 @@ export function CustomerLedger({
         <div
           className="evidence-modal-backdrop"
           role="presentation"
-          onClick={() => setEvidenceTx(null)}
+          onClick={closeEvidenceModal}
         >
           <div
             className="evidence-modal"
@@ -540,19 +588,21 @@ export function CustomerLedger({
               </div>
 
               <div className="evidence-modal-actions">
-                <a
-                  href={resolvedProofUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="evidence-open-tab"
-                >
-                  <ExternalLink size={13} />
-                  <span>Open</span>
-                </a>
+                {proofBlobUrl && (
+                  <a
+                    href={proofBlobUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="evidence-open-tab"
+                  >
+                    <ExternalLink size={13} />
+                    <span>Open</span>
+                  </a>
+                )}
                 <button
                   type="button"
                   className="evidence-modal-close"
-                  onClick={() => setEvidenceTx(null)}
+                  onClick={closeEvidenceModal}
                   aria-label="Close bill evidence"
                 >
                   <X size={18} />
@@ -561,17 +611,18 @@ export function CustomerLedger({
             </div>
 
             <div className="evidence-modal-body">
-              {imageError ? (
+              {proofLoading ? (
+                <div className="auth-loading-spinner" role="status" />
+              ) : imageError || !proofBlobUrl ? (
                 <div className="error-message" role="alert">
                   Unable to load bill image. Make sure you are signed in and the
                   file exists on the server.
                 </div>
               ) : (
                 <img
-                  src={resolvedProofUrl}
+                  src={proofBlobUrl}
                   alt={`Bill evidence ${evidenceTx.billNo || ""}`}
                   className="evidence-modal-img"
-                  onError={() => setImageError(true)}
                 />
               )}
             </div>
