@@ -7,6 +7,8 @@ import cookieParser from 'cookie-parser';
 import authRoutes from './modules/auth/auth.routes';
 import usersRoutes from "./modules/users/users.routes";
 import customersRoutes from "./modules/customers/customers.routes";
+import bulkCreditsRoutes from "./modules/bulk-credits/bulk-credits.routes";
+
 
 const app = express();
 
@@ -23,6 +25,7 @@ app.use('/api/v1/health', healthRoutes);
 app.use('/api/v1/auth', authRoutes);
 app.use("/api/v1/users", usersRoutes);
 app.use("/api/v1/customers", customersRoutes);
+app.use("/api/v1/credits", bulkCreditsRoutes);
 app.use((_req, res) => {
   res.status(404).json({ success: false, message: 'Route not found' });
 });
