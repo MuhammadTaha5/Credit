@@ -3,6 +3,7 @@ import { authenticate } from "../../middleware/auth.middleware";
 import { authorizeRoles } from "../../middleware/role.middleware";
 import creditsRoutes from "../credits/credits.routes";
 import paymentsRoutes from "../payments/payments.routes";
+import ledgerRoutes from "../ledger/ledger.routes";
 import {
     createCustomerController,
     getCustomerDetailsController,
@@ -21,6 +22,7 @@ router.get("/", getCustomersController);
 router.use(creditsRoutes);
 // Payment routes
 router.use(paymentsRoutes);
+router.use(ledgerRoutes);
 router.get("/:id", getCustomerDetailsController);
 
 router.post(
