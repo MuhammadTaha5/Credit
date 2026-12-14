@@ -76,8 +76,17 @@
   transition: filter 0.16s ease;
 }
 
-.detail-tool-btn:hover {
+.detail-tool-btn:hover:not(:disabled) {
   filter: brightness(0.92);
+}
+
+.detail-tool-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.detail-tool-btn--excel {
+  background: #15803d;
 }
 
 .detail-tool-btn--csv {

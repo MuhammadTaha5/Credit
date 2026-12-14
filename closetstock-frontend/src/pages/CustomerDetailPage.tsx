@@ -1,14 +1,20 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Download, Printer } from "lucide-react";
+import { ArrowLeft, Download, FileSpreadsheet, Printer } from "lucide-react";
 import { getApiErrorMessage } from "../api/client";
 import { getCustomerByIdRequest } from "../api/customers";
+import { getCustomerLedgerRequest } from "../api/ledger";
 import { AddCreditForm } from "../components/AddCreditForm";
 import { CustomerBalanceText } from "../components/CustomerBalanceText";
 import { CustomerLedger } from "../components/CustomerLedger";
 import { RecordPaymentForm } from "../components/RecordPaymentForm";
+import { useAuth } from "../context/auth-context";
 import type { BalanceType, CustomerDetail } from "../types/customers";
 import { formatRs } from "../utils/amountInWords";
+import {
+  exportCustomerLedgerCsv,
+  exportCustomerLedgerExcel,
+} from "../utils/ledgerExport";
 import "./CustomerDetailPage.css";
 
 function formatDate(value: string | null): string {
@@ -20,12 +26,14 @@ function formatDate(value: string | null): string {
 
 export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const numericId = Number(id);
   const isValidId = Boolean(id) && Number.isInteger(numericId) && numericId > 0;
 
   const [customer, setCustomer] = useState<CustomerDetail | null>(null);
   const [loading, setLoading] = useState(isValidId);
   const [ledgerRefreshTick, setLedgerRefreshTick] = useState(0);
+  const [exporting, setExporting] = useState<"csv" | "xls" | null>(null);
   const [error, setError] = useState(
     isValidId ? "" : "Invalid customer ID."
   );
@@ -71,37 +79,28 @@ export function CustomerDetailPage() {
     setLedgerRefreshTick((prev) => prev + 1);
   };
 
-  const handleExportCsv = () => {
-    if (!customer) return;
+  const handleExport = async (format: "csv" | "xls") => {
+    if (!customer || exporting) return;
+    setExporting(format);
 
-    const rows = [
-      ["Customer Name", customer.name],
-      ["Phone", customer.phone],
-      ["Address", customer.address || ""],
-      ["Current Balance", customer.balance],
-      ["Balance Type", customer.balanceType],
-      ["Opening Balance", customer.openingBalance],
-      ["Opening Date", formatDate(customer.openingDate)],
-      ["Credit Limit", customer.creditLimit ?? "No limit"],
-      [
-        "Default Due Days",
-        customer.defaultDueDays !== null ? String(customer.defaultDueDays) : "",
-      ],
-    ];
+    try {
+      const ledger = await getCustomerLedgerRequest(customer.id, {
+        page: 1,
+        limit: 100,
+      });
 
-    const csv = rows
-      .map((cols) =>
-        cols.map((col) => `"${String(col).replace(/"/g, '""')}"`).join(",")
-      )
-      .join("\n");
+      const preparedBy = user?.full_name || user?.username || "Staff";
 
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${customer.name.replace(/\s+/g, "_")}_summary.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+      if (format === "xls") {
+        exportCustomerLedgerExcel({ customer, ledger, preparedBy });
+      } else {
+        exportCustomerLedgerCsv({ customer, ledger, preparedBy });
+      }
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to export customer ledger."));
+    } finally {
+      setExporting(null);
+    }
   };
 
   if (loading) {
@@ -154,11 +153,22 @@ export function CustomerDetailPage() {
           <div className="customer-detail-tools">
             <button
               type="button"
+              className="detail-tool-btn detail-tool-btn--excel"
+              onClick={() => void handleExport("xls")}
+              disabled={exporting !== null}
+            >
+              <FileSpreadsheet size={13} />
+              <span>{exporting === "xls" ? "Exporting..." : "Excel"}</span>
+            </button>
+
+            <button
+              type="button"
               className="detail-tool-btn detail-tool-btn--csv"
-              onClick={handleExportCsv}
+              onClick={() => void handleExport("csv")}
+              disabled={exporting !== null}
             >
               <Download size={13} />
-              <span>CSV</span>
+              <span>{exporting === "csv" ? "Exporting..." : "CSV"}</span>
             </button>
 
             <button
