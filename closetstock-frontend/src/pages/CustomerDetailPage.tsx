@@ -5,6 +5,7 @@ import { getApiErrorMessage } from "../api/client";
 import { getCustomerByIdRequest } from "../api/customers";
 import { AddCreditForm } from "../components/AddCreditForm";
 import { CustomerBalanceText } from "../components/CustomerBalanceText";
+import { CustomerLedger } from "../components/CustomerLedger";
 import { RecordPaymentForm } from "../components/RecordPaymentForm";
 import type { BalanceType, CustomerDetail } from "../types/customers";
 import { formatRs } from "../utils/amountInWords";
@@ -24,6 +25,7 @@ export function CustomerDetailPage() {
 
   const [customer, setCustomer] = useState<CustomerDetail | null>(null);
   const [loading, setLoading] = useState(isValidId);
+  const [ledgerRefreshTick, setLedgerRefreshTick] = useState(0);
   const [error, setError] = useState(
     isValidId ? "" : "Invalid customer ID."
   );
@@ -66,6 +68,7 @@ export function CustomerDetailPage() {
     setCustomer((prev) =>
       prev ? { ...prev, balance, balanceType } : prev
     );
+    setLedgerRefreshTick((prev) => prev + 1);
   };
 
   const handleExportCsv = () => {
@@ -182,6 +185,11 @@ export function CustomerDetailPage() {
           onBalanceUpdated={handleBalanceUpdated}
         />
       </div>
+
+      <CustomerLedger
+        customerId={customer.id}
+        refreshSignal={ledgerRefreshTick}
+      />
 
       <section className="customer-detail-card">
         <h2>Customer Profile</h2>
