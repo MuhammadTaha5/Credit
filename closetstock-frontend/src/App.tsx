@@ -6,6 +6,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AddCustomerPage } from "./pages/AddCustomerPage";
 import { AddUserPage } from "./pages/AddUserPage";
+import { BulkEntryPage } from "./pages/BulkEntryPage";
 import { CustomerDetailPage } from "./pages/CustomerDetailPage";
 import { CustomersPage } from "./pages/CustomersPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -45,12 +46,7 @@ function App() {
                 </Route>
                 <Route
                   path="/bulk-entry"
-                  element={
-                    <ModulePlaceholderPage
-                      title="Bulk Entry"
-                      description="Fast multi-row credit and payment entry workspace will appear here."
-                    />
-                  }
+                  element={<BulkEntryPage />}
                 />
                 <Route
                   path="/reports"
