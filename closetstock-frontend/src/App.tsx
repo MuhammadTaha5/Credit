@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { DashboardLayout } from "./components/DashboardLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
@@ -12,11 +13,16 @@ import { CustomersPage } from "./pages/CustomersPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { EditUserPage } from "./pages/EditUserPage";
 import { LoginPage } from "./pages/LoginPage";
-import { ModulePlaceholderPage } from "./pages/ModulePlaceholderPage";
 import { MyAccountPage } from "./pages/MyAccountPage";
 import { UsersPage } from "./pages/UsersPage";
 import "./App.css";
 import "./styles/dashboard.css";
+
+const ReportsPage = lazy(() =>
+  import("./pages/ReportsPage").then((module) => ({
+    default: module.ReportsPage,
+  }))
+);
 
 function App() {
   return (
@@ -51,10 +57,9 @@ function App() {
                 <Route
                   path="/reports"
                   element={
-                    <ModulePlaceholderPage
-                      title="Reports"
-                      description="Ledger summaries, aging reports, and statement exports will appear here."
-                    />
+                    <Suspense fallback={<div className="dashboard-loading">Loading reports…</div>}>
+                      <ReportsPage />
+                    </Suspense>
                   }
                 />
                 <Route

@@ -1,0 +1,210 @@
+.credit-entries-report {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.credit-entries-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.credit-entry-customer-link {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.credit-entry-customer-link:hover {
+  text-decoration: underline;
+}
+
+.credit-entry-phone {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.credit-entry-description {
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.credit-entry-amount {
+  font-weight: 700;
+}
+
+.credit-entry-image-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: var(--card-bg);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.credit-entry-image-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.credit-entry-image-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.credit-entry-no-image {
+  color: var(--text-secondary);
+}
+
+.credit-entries-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.credit-entries-page-size select {
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.credit-entries-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.credit-entries-pagination > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.credit-entries-pagination button {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+}
+
+.credit-entries-pagination button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.credit-entries-pagination button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.credit-entry-image-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgb(15 23 42 / 65%);
+}
+
+.credit-entry-image-dialog {
+  display: flex;
+  width: min(900px, 100%);
+  max-height: min(90vh, 900px);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow);
+}
+
+.credit-entry-image-dialog-heading {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.credit-entry-image-dialog-heading span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.credit-entry-image-dialog-heading button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.credit-entry-image-dialog-heading button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.credit-entry-image-dialog img {
+  display: block;
+  width: 100%;
+  min-height: 100px;
+  max-height: calc(90vh - 50px);
+  object-fit: contain;
+  background: color-mix(in srgb, var(--page-bg) 85%, #000);
+}
+
+@media (max-width: 640px) {
+  .credit-entries-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .credit-entries-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .credit-entries-pagination > div {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

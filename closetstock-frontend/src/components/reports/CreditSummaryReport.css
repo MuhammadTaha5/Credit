@@ -1,0 +1,223 @@
+.credit-summary-report {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.credit-report-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.credit-report-summary-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+  padding: 17px 18px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow);
+}
+
+.credit-report-summary-label {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.45px;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.credit-report-summary-value {
+  overflow: hidden;
+  font-size: clamp(17px, 2vw, 22px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.credit-report-summary-card small {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.credit-report-value--credit,
+.credit-report-amount--credit {
+  color: #b91c1c;
+}
+
+.credit-report-value--payment,
+.credit-report-amount--payment {
+  color: #15803d;
+}
+
+.credit-report-value--positive,
+.credit-report-amount--net.is-positive {
+  color: #15803d;
+}
+
+.credit-report-value--negative,
+.credit-report-amount--net.is-negative {
+  color: #b91c1c;
+}
+
+.credit-report-value--accent {
+  color: var(--accent);
+}
+
+:root[data-theme="dark"] .credit-report-value--credit,
+:root[data-theme="dark"] .credit-report-amount--credit,
+:root[data-theme="dark"] .credit-report-value--negative,
+:root[data-theme="dark"] .credit-report-amount--net.is-negative {
+  color: #f87171;
+}
+
+:root[data-theme="dark"] .credit-report-value--payment,
+:root[data-theme="dark"] .credit-report-amount--payment,
+:root[data-theme="dark"] .credit-report-value--positive,
+:root[data-theme="dark"] .credit-report-amount--net.is-positive {
+  color: #4ade80;
+}
+
+.credit-report-error {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 13px;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 12px;
+}
+
+.credit-report-error > svg {
+  flex: 0 0 auto;
+}
+
+.credit-report-error > span {
+  flex: 1;
+}
+
+.credit-report-error button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.credit-report-table-card {
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow);
+}
+
+.credit-report-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+}
+
+.credit-report-section-heading h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.credit-report-section-heading p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.credit-report-loading {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.credit-report-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.credit-report-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.credit-report-table thead th {
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--page-bg) 75%, var(--card-bg));
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.credit-report-table tbody td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.credit-report-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.credit-report-table tbody tr:hover {
+  background: color-mix(in srgb, var(--page-bg) 55%, transparent);
+}
+
+.credit-report-align-right {
+  text-align: right !important;
+}
+
+.credit-report-amount--net {
+  font-weight: 700;
+}
+
+.credit-report-empty {
+  padding: 28px 16px !important;
+  color: var(--text-secondary) !important;
+  text-align: center;
+}
+
+@media (max-width: 960px) {
+  .credit-report-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .credit-report-summary-card {
+    padding: 14px;
+  }
+
+  .credit-report-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

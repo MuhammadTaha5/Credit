@@ -1,0 +1,240 @@
+.credit-report-filter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 18px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow);
+}
+
+.credit-report-filter-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.credit-report-filter-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.credit-report-filter-field label {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.credit-report-filter-field label > span:not(.credit-report-optional) {
+  color: #dc2626;
+}
+
+.credit-report-optional {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.credit-report-filter-field > input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 42px;
+  padding: 0 11px;
+  border: 1px solid var(--input-border);
+  border-radius: 9px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.credit-report-filter-field > input:focus,
+.credit-report-customer-search:focus-within {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.credit-report-filter-field--customer {
+  grid-column: 1 / 3;
+}
+
+.credit-report-customer-search {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 42px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 11px;
+  border: 1px solid var(--input-border);
+  border-radius: 9px;
+  background: var(--input-bg);
+  color: var(--text-secondary);
+}
+
+.credit-report-customer-search > input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.credit-report-customer-search > input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+
+.credit-report-customer-results {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  max-height: 250px;
+  overflow: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow);
+}
+
+.credit-report-customer-results button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+.credit-report-customer-results button:hover {
+  background: var(--accent-soft);
+}
+
+.credit-report-customer-results button > span,
+.credit-report-selected-customer > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.credit-report-customer-results button strong,
+.credit-report-selected-customer strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.credit-report-customer-results button small,
+.credit-report-selected-customer small,
+.credit-report-customer-empty {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.credit-report-customer-results button > svg {
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+
+.credit-report-customer-empty {
+  padding: 12px;
+}
+
+.credit-report-selected-customer {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.credit-report-selected-customer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.credit-report-selected-customer button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.credit-report-apply-button {
+  min-width: 120px;
+  height: 42px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.credit-report-apply-button:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.credit-report-apply-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.credit-report-filter-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 12px;
+}
+
+@media (min-width: 760px) {
+  .credit-report-filter-fields:has(.credit-report-filter-field--customer) {
+    grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) minmax(220px, 1.3fr) auto;
+  }
+
+  .credit-report-filter-field--customer {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .credit-report-filter-card {
+    padding: 14px;
+  }
+
+  .credit-report-filter-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .credit-report-filter-field--customer {
+    grid-column: 1 / -1;
+  }
+
+  .credit-report-apply-button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
