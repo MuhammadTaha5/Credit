@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { BarChart3, FileText } from "lucide-react";
+import { Banknote, BarChart3, FileText } from "lucide-react";
 import { CreditEntriesReport } from "../components/reports/CreditEntriesReport";
 import { CreditSummaryReport } from "../components/reports/CreditSummaryReport";
+import { PaymentReport } from "../components/reports/PaymentReport";
 import "./ReportsPage.css";
 
-type ReportTab = "summary" | "credits";
+type ReportTab = "summary" | "credits" | "payments";
 
 export function ReportsPage() {
   const [activeTab, setActiveTab] = useState<ReportTab>("summary");
@@ -15,7 +16,7 @@ export function ReportsPage() {
         <div>
           <span className="reports-page-eyebrow"><BarChart3 size={14} /> Business insights</span>
           <h1>Reports</h1>
-          <p>Review credit activity and customer credit entries for any date range.</p>
+          <p>Review credit activity, payments received, and customer entries for any date range.</p>
         </div>
       </header>
 
@@ -38,11 +39,11 @@ export function ReportsPage() {
         </button>
         <button
           type="button"
-          className="reports-tab-unavailable"
-          disabled
-          title="Payments Received report is not available yet."
+          className={activeTab === "payments" ? "active" : ""}
+          aria-current={activeTab === "payments" ? "page" : undefined}
+          onClick={() => setActiveTab("payments")}
         >
-          Payments Received
+          <Banknote size={15} /> Payments Received
         </button>
         <button
           type="button"
@@ -54,7 +55,13 @@ export function ReportsPage() {
         </button>
       </nav>
 
-      {activeTab === "summary" ? <CreditSummaryReport /> : <CreditEntriesReport />}
+      {activeTab === "summary" ? (
+        <CreditSummaryReport />
+      ) : activeTab === "credits" ? (
+        <CreditEntriesReport />
+      ) : (
+        <PaymentReport />
+      )}
     </div>
   );
 }
