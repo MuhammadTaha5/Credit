@@ -22,6 +22,7 @@ import {
   type BulkCreditWarning,
 } from "../api/bulkCredits";
 import { getCustomersRequest } from "../api/customers";
+import { BulkPaymentsEntry } from "../components/BulkPaymentsEntry";
 import type { CustomerListItem } from "../types/customers";
 import { formatRs } from "../utils/amountInWords";
 import { addDaysToDateString, getTodayDateString } from "../utils/date";
@@ -275,6 +276,7 @@ function LimitWarnings({ warnings }: { warnings: BulkCreditWarning[] }) {
 }
 
 export function BulkEntryPage() {
+  const [entryKind, setEntryKind] = useState<"credits" | "payments">("credits");
   const [mode, setMode] = useState<EntryMode>("manual");
   const [rows, setRows] = useState<CreditRow[]>([createCreditRow(1)]);
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
@@ -544,6 +546,10 @@ export function BulkEntryPage() {
     return total + (Number.isFinite(amount) ? amount : 0);
   }, 0);
 
+  if (entryKind === "payments") {
+    return <BulkPaymentsEntry onShowCredits={() => setEntryKind("credits")} />;
+  }
+
   return (
     <div className="bulk-entry-page">
       <header className="bulk-entry-hero">
@@ -565,12 +571,7 @@ export function BulkEntryPage() {
           <FileSpreadsheet size={15} />
           Credit Given
         </button>
-        <button
-          type="button"
-          className="bulk-entry-unavailable-tab"
-          disabled
-          title="Bulk payment entry is not available yet."
-        >
+        <button type="button" onClick={() => setEntryKind("payments")}>
           Payments Received
         </button>
       </div>

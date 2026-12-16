@@ -1,0 +1,259 @@
+.bulk-payment-row {
+  padding: 13px 14px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--card-bg);
+}
+
+.bulk-payment-row-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.bulk-payment-row-number {
+  display: inline-flex;
+  width: 21px;
+  height: 21px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.bulk-payment-row-heading .bulk-remove-row {
+  margin-left: auto;
+}
+
+.bulk-payment-fields {
+  display: grid;
+  grid-template-columns: minmax(190px, 2fr) minmax(130px, 1fr) minmax(130px, 1fr) minmax(150px, 1fr) minmax(150px, 1.3fr);
+  gap: 10px;
+  align-items: start;
+  border-top: 1px solid var(--border-color);
+  padding-top: 12px;
+}
+
+.bulk-payment-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bulk-payment-field label,
+.bulk-payment-proof-picker label {
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.bulk-payment-field label span,
+.bulk-payment-proof-picker label span {
+  color: #dc2626;
+}
+
+.bulk-payment-field input,
+.bulk-payment-field select,
+.bulk-payment-customer-picker > input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 39px;
+  padding: 0 11px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.bulk-payment-field input:focus,
+.bulk-payment-field select:focus,
+.bulk-payment-customer-picker > input:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--accent);
+}
+
+.bulk-payment-customer-picker {
+  position: relative;
+}
+
+.bulk-payment-customer-options {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--card-bg);
+  box-shadow: 0 8px 20px rgb(15 23 42 / 14%);
+}
+
+.bulk-payment-customer-option {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  font-size: 12px;
+}
+
+.bulk-payment-customer-option:hover {
+  background: var(--accent-soft);
+}
+
+.bulk-payment-customer-option small,
+.bulk-payment-customer-empty {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.bulk-payment-customer-empty {
+  padding: 11px;
+}
+
+.bulk-payment-proof-picker {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  grid-column: span 2;
+}
+
+.bulk-payment-proof-picker input {
+  width: 100%;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.bulk-payment-proof-picker > small {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bulk-payment-proof-picker label small {
+  margin-left: 4px;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.bulk-payment-row-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  color: #b91c1c;
+  font-size: 11px;
+}
+
+.bulk-payment-row-error svg {
+  flex: 0 0 auto;
+}
+
+.bulk-payment-import-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.bulk-payment-import-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--card-bg);
+}
+
+.bulk-payment-import-row > div:first-child {
+  display: flex;
+  min-width: 160px;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+
+.bulk-payment-import-row > div:first-child span,
+.bulk-payment-import-row > div:first-child small {
+  color: var(--text-secondary);
+}
+
+.bulk-payment-import-row .bulk-payment-proof-picker {
+  flex: 0 1 270px;
+}
+
+.bulk-payment-import-errors {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 11px;
+}
+
+.bulk-payment-import-errors p {
+  margin: 3px 0;
+}
+
+.bulk-payment-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bulk-payment-preview .bulk-validation-success {
+  margin-bottom: 0;
+}
+
+@media (max-width: 1000px) {
+  .bulk-payment-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bulk-payment-field--customer,
+  .bulk-payment-field--description {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .bulk-payment-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bulk-payment-field--customer,
+  .bulk-payment-field--description,
+  .bulk-payment-proof-picker {
+    grid-column: auto;
+  }
+
+  .bulk-payment-import-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .bulk-payment-import-row .bulk-payment-proof-picker {
+    flex-basis: auto;
+  }
+}
