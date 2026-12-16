@@ -33,6 +33,32 @@ function addDays(date: Date, days: number): Date {
     return result;
 }
 
+
+function toCents(value: string | number | { toString(): string }): bigint {
+    const text = value.toString();
+    const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text);
+
+    if (!match) {
+        throw new CreditServiceError(
+            `Invalid monetary value: ${text}`,
+            400
+        );
+    }
+
+    const whole = BigInt(match[1]);
+    const fraction = BigInt((match[2] ?? "").padEnd(2, "0"));
+
+    return whole * 100n + fraction;
+}
+
+function fromCents(value: bigint): string {
+    const whole = value / 100n;
+    const fraction = (value % 100n).toString().padStart(2, "0");
+
+    return `${whole}.${fraction}`;
+}
+
+
 function formatDate(date: Date): string {
     return date.toISOString().slice(0, 10);
 }
@@ -84,6 +110,7 @@ function formatCredit(credit: {
     };
 }
 
+
 export async function createCreditEntry(
     customerId: number,
     input: CreateCreditInput,
@@ -106,69 +133,178 @@ export async function createCreditEntry(
 
     let permanentImagePath: string | undefined;
     let relativeImagePath: string | null = null;
-    let creditCreated = false;
+    let transactionCompleted = false;
 
     try {
+        // Move the uploaded image to permanent storage.
         if (temporaryImagePath && imageExtension) {
             const filename = `${randomUUID()}.${imageExtension}`;
+
             permanentImagePath = path.join(BILL_DIR, filename);
+            relativeImagePath = `uploads/bills/${filename}`;
 
             await fs.promises.rename(
                 temporaryImagePath,
                 permanentImagePath
             );
-
-            relativeImagePath = `uploads/bills/${filename}`;
         }
 
-        const credit = await prisma.credit_entries.create({
-            data: {
-                customer_id: customerId,
-                entry_date: entryDate,
-                due_date: dueDate,
-                bill_no: input.billNo,
-                invoice_no: input.invoiceNo || null,
-                amount: input.amount,
-                description: input.description || null,
-                bill_image: relativeImagePath,
+        const result = await prisma.$transaction(
+            async (tx) => {
+                // 1. Create the new credit entry.
+                const credit = await tx.credit_entries.create({
+                    data: {
+                        customer_id: customerId,
+                        entry_date: entryDate,
+                        due_date: dueDate,
+                        bill_no: input.billNo,
+                        invoice_no: input.invoiceNo || null,
+                        amount: input.amount,
+                        description: input.description || null,
+                        bill_image: relativeImagePath,
+                    },
+                    select: {
+                        id: true,
+                        customer_id: true,
+                        entry_date: true,
+                        due_date: true,
+                        bill_no: true,
+                        invoice_no: true,
+                        amount: true,
+                        description: true,
+                        bill_image: true,
+                        created_at: true,
+                    },
+                });
+
+                // 2. Calculate the new credit's outstanding amount.
+                let remainingCredit = toCents(credit.amount);
+                let advanceApplied = 0n;
+
+                const advanceAllocations: {
+                    paymentId: number;
+                    allocatedAmount: string;
+                }[] = [];
+
+                // 3. Retrieve previous payments in FIFO order.
+                const payments = await tx.payments.findMany({
+                    where: {
+                        customer_id: customerId,
+                    },
+                    orderBy: [
+                        { pay_date: "asc" },
+                        { id: "asc" },
+                    ],
+                    include: {
+                        payment_allocations: {
+                            select: {
+                                allocated_amount: true,
+                            },
+                        },
+                    },
+                });
+
+                // 4. Apply available unallocated payment amounts.
+                for (const payment of payments) {
+                    if (remainingCredit <= 0n) {
+                        break;
+                    }
+
+                    const paymentAmount = toCents(payment.amount);
+
+                    const alreadyAllocated =
+                        payment.payment_allocations.reduce(
+                            (total, allocation) =>
+                                total + toCents(allocation.allocated_amount),
+                            0n
+                        );
+
+                    const availableAdvance =
+                        paymentAmount - alreadyAllocated;
+
+                    if (availableAdvance < 0n) {
+                        throw new CreditServiceError(
+                            `Payment ${payment.id} has allocations exceeding its payment amount.`,
+                            409
+                        );
+                    }
+
+                    if (availableAdvance === 0n) {
+                        continue;
+                    }
+
+                    const allocationAmount =
+                        availableAdvance < remainingCredit
+                            ? availableAdvance
+                            : remainingCredit;
+
+                    // 5. Create the allocation.
+                    await tx.payment_allocations.create({
+                        data: {
+                            payment_id: payment.id,
+                            credit_entry_id: credit.id,
+                            allocated_amount: fromCents(allocationAmount),
+                        },
+                    });
+
+                    remainingCredit -= allocationAmount;
+                    advanceApplied += allocationAmount;
+
+                    advanceAllocations.push({
+                        paymentId: payment.id,
+                        allocatedAmount: fromCents(allocationAmount),
+                    });
+                }
+
+                // 6. Get the updated customer balance.
+                const balanceRecord =
+                    await tx.customer_balance.findFirst({
+                        where: { id: customerId },
+                        select: { balance: true },
+                    });
+
+                const balance = Number(
+                    (balanceRecord?.balance ?? 0).toString()
+                );
+
+                return {
+                    credit,
+                    balance,
+                    advanceApplied,
+                    remainingCredit,
+                    advanceAllocations,
+                };
             },
-            select: {
-                id: true,
-                customer_id: true,
-                entry_date: true,
-                due_date: true,
-                bill_no: true,
-                invoice_no: true,
-                amount: true,
-                description: true,
-                bill_image: true,
-                created_at: true,
-            },
-        });
-
-        creditCreated = true;
-
-        const balanceRecord = await prisma.customer_balance.findFirst({
-            where: { id: customerId },
-            select: { balance: true },
-        });
-
-        const balance = Number(
-            (balanceRecord?.balance ?? 0).toString()
+            {
+                isolationLevel: "Serializable",
+            }
         );
 
+        transactionCompleted = true;
+
         return {
-            ...formatCredit(credit),
-            customerBalance: balance.toFixed(2),
-            balanceType: balance > 0
+            ...formatCredit(result.credit),
+
+            customerBalance: result.balance.toFixed(2),
+
+            balanceType: result.balance > 0
                 ? "receivable"
-                : balance < 0
+                : result.balance < 0
                     ? "advance"
                     : "settled",
+
+            advanceApplied: fromCents(result.advanceApplied),
+
+            remainingCredit: fromCents(result.remainingCredit),
+
+            advanceAllocations: result.advanceAllocations,
         };
     } catch (error) {
-        if (permanentImagePath && !creditCreated) {
-            await fs.promises.unlink(permanentImagePath).catch(() => undefined);
+        // If the database transaction fails, remove the uploaded image.
+        if (permanentImagePath && !transactionCompleted) {
+            await fs.promises
+                .unlink(permanentImagePath)
+                .catch(() => undefined);
         }
 
         throw error;

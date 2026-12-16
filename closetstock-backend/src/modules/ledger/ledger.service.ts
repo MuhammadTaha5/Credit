@@ -143,9 +143,15 @@ export async function getCustomerLedger(
                 type: "opening",
                 billNo: null,
                 invoiceNo: null,
+
                 description: "Opening balance from manual system",
-                debit: openingBalance > 0n ? fromCents(openingBalance) : "0.00",
-                credit: openingBalance < 0n ? fromCents(-openingBalance) : "0.00",
+                debit: openingBalance > 0n
+                    ? fromCents(openingBalance)
+                    : "0.00",
+                credit: openingBalance < 0n
+                    ? fromCents(-openingBalance)
+                    : "0.00",
+
                 balance: "0.00",
                 dueDate: null,
                 status: null,
@@ -156,26 +162,36 @@ export async function getCustomerLedger(
     }
 
     // 2. Credit entries
+    // Apply the opening advance virtually to outstanding credits in FIFO order.
+    // A negative opening_balance represents a customer advance.
+    let remainingOpeningAdvance =
+        openingBalance < 0n ? -openingBalance : 0n;
+
     for (const credit of credits) {
         const amount = toCents(credit.amount);
 
-        const allocatedAmount = credit.payment_allocations.reduce(
-            (total, allocation) =>
-                total + toCents(allocation.allocated_amount),
+        const actualAllocatedAmount = credit.payment_allocations.reduce(
+            (total, allocation) => total + toCents(allocation.allocated_amount),
             0n
         );
 
-        const outstanding = amount - allocatedAmount;
+        const outstandingBeforeOpening =
+            amount > actualAllocatedAmount ? amount - actualAllocatedAmount : 0n;
+
+        const openingAdvanceApplied =
+            remainingOpeningAdvance < outstandingBeforeOpening
+                ? remainingOpeningAdvance
+                : outstandingBeforeOpening;
+
+        remainingOpeningAdvance -= openingAdvanceApplied;
+
+        const totalAllocatedAmount = actualAllocatedAmount + openingAdvanceApplied;
+        const outstanding = amount - totalAllocatedAmount;
 
         let status: LedgerTransaction["status"];
-
-        if (outstanding <= 0n) {
-            status = "Paid";
-        } else if (outstanding < amount) {
-            status = "Partially Paid";
-        } else {
-            status = "Unpaid";
-        }
+        if (outstanding <= 0n) status = "Paid";
+        else if (totalAllocatedAmount > 0n) status = "Partially Paid";
+        else status = "Unpaid";
 
         transactions.push({
             id: `credit-${credit.id}`,
@@ -195,7 +211,6 @@ export async function getCustomerLedger(
             sortId: credit.id,
         });
     }
-
     // 3. Payments
     for (const payment of payments) {
         const amount = toCents(payment.amount);
