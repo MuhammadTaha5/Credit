@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
-import { prisma } from "../../config/prisma";
-import type { CreditReportQuery } from "./reports.validation";
+import { prisma } from "../../../config/prisma";
+import type { CreditReportQuery, CreditEntriesReportQuery } from "../credits/credits.validation";
 
 export class ReportServiceError extends Error {
     constructor(
@@ -201,3 +201,136 @@ export async function getCreditReport(query: CreditReportQuery) {
         dailyBreakdown,
     };
 }
+
+export async function getCreditEntriesReport(
+    query: CreditEntriesReportQuery
+) {
+    const { from, to, customerId, page, limit } = query;
+
+    const fromDate = toUtcDate(from);
+    const toDate = toUtcDate(to);
+
+    const where: Prisma.credit_entriesWhereInput = {
+        entry_date: {
+            gte: fromDate,
+            lte: toDate,
+        },
+    };
+
+    // Verify selected customer exists.
+    if (customerId !== undefined) {
+        const customer = await prisma.customers.findUnique({
+            where: { id: customerId },
+            select: { id: true },
+        });
+
+        if (!customer) {
+            throw new ReportServiceError(
+                "Customer not found",
+                404
+            );
+        }
+
+        where.customer_id = customerId;
+    }
+
+    const skip = (page - 1) * limit;
+
+    const [
+        totals,
+        totalEntries,
+        entries,
+    ] = await Promise.all([
+        // Summary: total credit amount.
+        prisma.credit_entries.aggregate({
+            where,
+            _sum: {
+                amount: true,
+            },
+        }),
+
+        // Total matching records, independent of pagination.
+        prisma.credit_entries.count({
+            where,
+        }),
+
+        // Current page of credit entries.
+        prisma.credit_entries.findMany({
+            where,
+            select: {
+                id: true,
+                customer_id: true,
+                entry_date: true,
+                bill_no: true,
+                invoice_no: true,
+                description: true,
+                amount: true,
+                bill_image: true,
+
+                customers: {
+                    select: {
+                        id: true,
+                        name: true,
+                        phone: true,
+                    },
+                },
+            },
+            orderBy: [
+                { entry_date: "desc" },
+                { id: "desc" },
+            ],
+            skip,
+            take: limit,
+        }),
+    ]);
+
+    const totalCredit =
+        totals._sum.amount ?? new Prisma.Decimal(0);
+
+    return {
+        filters: {
+            from,
+            to,
+            customerId: customerId ?? null,
+        },
+
+        summary: {
+            totalCredit: formatMoney(totalCredit),
+            totalEntries,
+        },
+
+        entries: entries.map((entry) => ({
+            id: entry.id,
+
+            date: dateKey(entry.entry_date),
+
+            customer: {
+                id: entry.customers.id,
+                name: entry.customers.name,
+                phone: entry.customers.phone,
+            },
+
+            billNo: entry.bill_no,
+            invoiceNo: entry.invoice_no,
+            description: entry.description,
+
+            amount: formatMoney(entry.amount),
+
+            hasImage: Boolean(entry.bill_image),
+
+            // The frontend can construct the existing image route.
+            imageUrl: entry.bill_image
+                ? `/api/v1/${entry.customer_id}/credits/${entry.id}/image`
+                : null,
+        })),
+
+        pagination: {
+            page,
+            limit,
+            total: totalEntries,
+            totalPages: Math.ceil(totalEntries / limit),
+        },
+    };
+}
+
+

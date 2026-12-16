@@ -1,10 +1,16 @@
+
 import type { Request, Response } from "express";
 
-import { creditReportQuerySchema } from "./reports.validation";
+import {
+    creditReportQuerySchema,
+    creditEntriesReportQuerySchema,
+} from "./credits.validation";
+
 import {
     getCreditReport,
+    getCreditEntriesReport,
     ReportServiceError,
-} from "./reports.service";
+} from "./credits.service";
 
 function handleError(error: unknown, res: Response) {
     if (error instanceof ReportServiceError) {
@@ -22,6 +28,7 @@ function handleError(error: unknown, res: Response) {
     });
 }
 
+// Existing Credit Summary Report
 export async function getCreditReportController(
     req: Request,
     res: Response
@@ -44,6 +51,37 @@ export async function getCreditReportController(
         return res.status(200).json({
             success: true,
             message: "Credit report generated successfully",
+            data: report,
+        });
+    } catch (error) {
+        return handleError(error, res);
+    }
+}
+
+// New Credit Entries Detail Report
+export async function getCreditEntriesReportController(
+    req: Request,
+    res: Response
+) {
+    try {
+        const validation =
+            creditEntriesReportQuerySchema.safeParse(req.query);
+
+        if (!validation.success) {
+            return res.status(400).json({
+                success: false,
+                message: "Validation failed",
+                errors: validation.error.flatten().fieldErrors,
+            });
+        }
+
+        const report = await getCreditEntriesReport(
+            validation.data
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Credit entries report generated successfully",
             data: report,
         });
     } catch (error) {

@@ -1,16 +1,12 @@
-import { Router } from "express";
-import { authenticate } from "../../middleware/auth.middleware";
 
-import {
-    getCreditReportController,
-} from "./reports.controller";
+import { Router } from "express";
+
+import creditsRoutes from "./credits/credits.routes";
+//import paymentsRoutes from "./payments/payments.routes";
 
 const router = Router();
 
-router.get(
-    "/reports/credits",
-    authenticate,
-    getCreditReportController
-);
+router.use("/reports/credits", creditsRoutes);
+//router.use("/reports/payments", paymentsRoutes);
 
 export default router;
