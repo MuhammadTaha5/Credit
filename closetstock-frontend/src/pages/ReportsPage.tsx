@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Banknote, BarChart3, FileText } from "lucide-react";
+import { Banknote, BarChart3, Clock3, FileText } from "lucide-react";
+import { BadDebtsReport } from "../components/reports/BadDebtsReport";
 import { CreditEntriesReport } from "../components/reports/CreditEntriesReport";
 import { CreditSummaryReport } from "../components/reports/CreditSummaryReport";
 import { PaymentReport } from "../components/reports/PaymentReport";
 import "./ReportsPage.css";
 
-type ReportTab = "summary" | "credits" | "payments";
+type ReportTab = "summary" | "credits" | "payments" | "bad-debts";
 
 export function ReportsPage() {
   const [activeTab, setActiveTab] = useState<ReportTab>("summary");
@@ -47,11 +48,11 @@ export function ReportsPage() {
         </button>
         <button
           type="button"
-          className="reports-tab-unavailable"
-          disabled
-          title="Bad Debts / Ageing report is not available yet."
+          className={activeTab === "bad-debts" ? "active" : ""}
+          aria-current={activeTab === "bad-debts" ? "page" : undefined}
+          onClick={() => setActiveTab("bad-debts")}
         >
-          Bad Debts / Ageing
+          <Clock3 size={15} /> Bad Debts / Ageing
         </button>
       </nav>
 
@@ -59,8 +60,10 @@ export function ReportsPage() {
         <CreditSummaryReport />
       ) : activeTab === "credits" ? (
         <CreditEntriesReport />
-      ) : (
+      ) : activeTab === "payments" ? (
         <PaymentReport />
+      ) : (
+        <BadDebtsReport />
       )}
     </div>
   );
