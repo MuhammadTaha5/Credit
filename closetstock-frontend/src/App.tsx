@@ -10,7 +10,6 @@ import { AddUserPage } from "./pages/AddUserPage";
 import { BulkEntryPage } from "./pages/BulkEntryPage";
 import { CustomerDetailPage } from "./pages/CustomerDetailPage";
 import { CustomersPage } from "./pages/CustomersPage";
-import { DashboardPage } from "./pages/DashboardPage";
 import { EditUserPage } from "./pages/EditUserPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MyAccountPage } from "./pages/MyAccountPage";
@@ -21,6 +20,12 @@ import "./styles/dashboard.css";
 const ReportsPage = lazy(() =>
   import("./pages/ReportsPage").then((module) => ({
     default: module.ReportsPage,
+  }))
+);
+
+const DashboardPage = lazy(() =>
+  import("./pages/DashboardPage").then((module) => ({
+    default: module.DashboardPage,
   }))
 );
 
@@ -40,7 +45,14 @@ function App() {
               }
             >
               <Route element={<DashboardLayout />}>
-                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route
+                  path="/dashboard"
+                  element={
+                    <Suspense fallback={<div className="dashboard-loading">Loading dashboard…</div>}>
+                      <DashboardPage />
+                    </Suspense>
+                  }
+                />
                 <Route path="/customers" element={<CustomersPage />} />
                 <Route path="/customers/:id" element={<CustomerDetailPage />} />
                 <Route

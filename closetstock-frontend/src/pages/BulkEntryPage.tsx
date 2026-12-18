@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   Check,
@@ -276,7 +277,10 @@ function LimitWarnings({ warnings }: { warnings: BulkCreditWarning[] }) {
 }
 
 export function BulkEntryPage() {
-  const [entryKind, setEntryKind] = useState<"credits" | "payments">("credits");
+  const [searchParams] = useSearchParams();
+  const [entryKind, setEntryKind] = useState<"credits" | "payments">(() =>
+    searchParams.get("type") === "payment" ? "payments" : "credits"
+  );
   const [mode, setMode] = useState<EntryMode>("manual");
   const [rows, setRows] = useState<CreditRow[]>([createCreditRow(1)]);
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});

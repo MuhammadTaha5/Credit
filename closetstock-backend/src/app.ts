@@ -10,6 +10,7 @@ import customersRoutes from "./modules/customers/customers.routes";
 import bulkCreditsRoutes from "./modules/bulk-credits/bulk-credits.routes";
 import paymentsRoutes from "./modules/payments/payments.routes";
 import reportsRoutes from "./modules/reports/reports.routes";
+import dashboardRoutes from "./modules/dashboard/dashboard.routes";
 
 
 const app = express();
@@ -30,6 +31,7 @@ app.use("/api/v1/customers", customersRoutes);
 app.use("/api/v1/credits", bulkCreditsRoutes);
 app.use("/api/v1", paymentsRoutes);
 app.use("/api/v1", reportsRoutes);
+app.use("/api/v1/dashboard", dashboardRoutes);
 app.use((_req, res) => {
   res.status(404).json({ success: false, message: 'Route not found' });
 });
