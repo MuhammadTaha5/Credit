@@ -3,10 +3,12 @@ import type { ApiResponse } from "../types/auth";
 import type {
   CreateCustomerPayload,
   CreatedCustomerResult,
+  CustomerOpeningBalanceUpdateResult,
   CustomerDetail,
   CustomerSummary,
   GetCustomersData,
   GetCustomersParams,
+  UpdateCustomerOpeningBalancePayload,
 } from "../types/customers";
 
 interface SingleCustomerData {
@@ -15,6 +17,10 @@ interface SingleCustomerData {
 
 interface CreatedCustomerData {
   customer: CreatedCustomerResult;
+}
+
+interface UpdatedCustomerOpeningBalanceData {
+  customer: CustomerOpeningBalanceUpdateResult;
 }
 
 export async function getCustomerSummaryRequest(): Promise<CustomerSummary> {
@@ -88,5 +94,27 @@ export async function createCustomerRequest(
   return {
     customer,
     message: response.data.message || "Customer created successfully",
+  };
+}
+
+export async function updateCustomerOpeningBalanceRequest(
+  id: number,
+  payload: UpdateCustomerOpeningBalancePayload
+): Promise<{ customer: CustomerOpeningBalanceUpdateResult; message: string }> {
+  const response = await apiClient.patch<
+    ApiResponse<UpdatedCustomerOpeningBalanceData>
+  >(`/customers/${id}/opening-balance`, payload);
+
+  const customer = response.data.data?.customer;
+  if (!response.data.success || !customer) {
+    throw new Error(
+      response.data.message || "Unable to update customer opening balance."
+    );
+  }
+
+  return {
+    customer,
+    message:
+      response.data.message || "Customer opening balance updated successfully",
   };
 }

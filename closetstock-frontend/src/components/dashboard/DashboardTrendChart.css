@@ -114,15 +114,14 @@
 
 .dashboard-trend-chart-viewport {
   width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-color: var(--input-border) transparent;
-  scrollbar-width: thin;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .dashboard-trend-chart-canvas {
   position: relative;
   width: 100%;
+  min-width: 0;
 }
 
 .dashboard-trend-chart-canvas svg {

@@ -74,6 +74,32 @@
   cursor: not-allowed;
 }
 
+.ledger-filter-print-btn {
+  display: inline-flex;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--page-bg);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.ledger-filter-print-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ledger-filter-print-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 .ledger-clear-btn {
   height: 36px;
   padding: 0 12px;

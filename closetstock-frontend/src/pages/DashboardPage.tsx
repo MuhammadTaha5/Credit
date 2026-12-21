@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Banknote,
   CalendarDays,
-  ChartNoAxesCombined,
   Clock3,
   CreditCard,
   FileText,
@@ -21,7 +20,6 @@ import {
   type DashboardTrendPeriod,
 } from "../api/dashboard";
 import { getApiErrorMessage } from "../api/client";
-import { getCustomersRequest } from "../api/customers";
 import { DashboardTrendChart } from "../components/dashboard/DashboardTrendChart";
 import { useAuth } from "../context/auth-context";
 import { formatRs } from "../utils/amountInWords";
@@ -33,14 +31,6 @@ const TREND_PERIODS: Array<{ value: DashboardTrendPeriod; label: string }> = [
   { value: "3m", label: "3 months" },
   { value: "6m", label: "6 months" },
   { value: "1y", label: "1 year" },
-];
-
-const AGING_CATEGORIES = [
-  "Not overdue",
-  "1–30 days",
-  "31–60 days",
-  "61–90 days",
-  "90+ days",
 ];
 
 function formatAmount(value: string | null | undefined): string {
@@ -84,11 +74,8 @@ export function DashboardPage() {
   const { user } = useAuth();
   const [period, setPeriod] = useState<DashboardTrendPeriod>("30d");
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
-  const [receivableCustomers, setReceivableCustomers] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [customerCountLoading, setCustomerCountLoading] = useState(true);
   const [error, setError] = useState("");
-  const [customerCountError, setCustomerCountError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -113,35 +100,6 @@ export function DashboardPage() {
       active = false;
     };
   }, [period, refreshKey, user]);
-
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-
-    void getCustomersRequest({
-      page: 1,
-      limit: 1,
-      balanceType: "receivable",
-    })
-      .then((result) => {
-        if (active) setReceivableCustomers(result.pagination.total);
-      })
-      .catch((requestError: unknown) => {
-        if (active) {
-          setReceivableCustomers(null);
-          setCustomerCountError(
-            getApiErrorMessage(requestError, "Unable to load customers with outstanding balances.")
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setCustomerCountLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [refreshKey, user]);
 
   if (!user) return null;
 
@@ -195,11 +153,8 @@ export function DashboardPage() {
     <div className="dashboard-page dashboard-overview">
       <header className="dashboard-overview-header">
         <div>
-          <span className="dashboard-overview-eyebrow">
-            <ChartNoAxesCombined size={15} /> ClosetStock Dashboard
-          </span>
-          <h1>Welcome, {user.full_name} <span aria-hidden="true">👋</span></h1>
-          <p>{formatCurrentDate()} <span aria-hidden="true">·</span> Your receivables and collection activity at a glance.</p>
+          <h1>Dashboard</h1>
+          <p>{formatCurrentDate()}</p>
         </div>
         <Link
           to={canCreateCustomer ? "/customers/new" : "/customers"}
@@ -218,9 +173,7 @@ export function DashboardPage() {
             type="button"
             onClick={() => {
               setLoading(true);
-              setCustomerCountLoading(true);
               setError("");
-              setCustomerCountError("");
               setRefreshKey((current) => current + 1);
             }}
             disabled={loading}
@@ -253,67 +206,45 @@ export function DashboardPage() {
         })}
       </section>
 
-      <section className="dashboard-main-grid" aria-label="Receivables and quick actions">
-        <article className="dashboard-card dashboard-receivables-card">
+      <section className="dashboard-main-grid" aria-label="Trend and quick actions">
+        <article className="dashboard-card dashboard-trends-card" aria-labelledby="dashboard-trends-title">
           <div className="dashboard-card-heading">
             <div>
-              <h2>Receivables overview</h2>
-              <p>Outstanding balances and ageing at a glance</p>
-            </div>
-            <Link to="/customers" className="dashboard-text-link">
-              Customers <ArrowRight size={14} />
-            </Link>
-          </div>
-
-          <div className="dashboard-receivables-layout">
-            <div className="dashboard-total-receivable">
-              <span>Total outstanding</span>
-              <strong>{loading && !dashboard ? "—" : formatAmount(dashboard?.overview.totalReceivable)}</strong>
-              <small>
-                {customerCountLoading
-                  ? "Counting customers with balances…"
-                  : receivableCustomers === null
-                    ? "Customer balance count unavailable"
-                    : `${receivableCustomers.toLocaleString("en-US")} ${
-                        receivableCustomers === 1 ? "customer has" : "customers have"
-                      } an outstanding balance`}
-              </small>
-              {customerCountError && (
-                <div className="dashboard-inline-error" role="alert">
-                  <span>{customerCountError}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoading(true);
-                      setCustomerCountLoading(true);
-                      setError("");
-                      setCustomerCountError("");
-                      setRefreshKey((current) => current + 1);
-                    }}
-                    disabled={customerCountLoading}
-                  >
-                    Retry
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="dashboard-aging">
-              <div className="dashboard-aging-heading">
-                <h3>Receivables ageing</h3>
-                <span>Due-date data unavailable</span>
+              <div className="dashboard-trend-heading-title">
+                <h2 id="dashboard-trends-title">Credit vs payments</h2>
+                <span>Recommended</span>
               </div>
-              <ul>
-                {AGING_CATEGORIES.map((category) => (
-                  <li key={category}>
-                    <span>{category}</span>
-                    <strong>—</strong>
-                  </li>
-                ))}
-              </ul>
-              <p>Amounts require outstanding balances grouped by each credit's due date.</p>
+              <p>Compare money given on credit against payments collected.</p>
+            </div>
+            <div className="dashboard-trend-heading-actions">
+              {loading && <span className="dashboard-chart-loading" role="status">Updating trend…</span>}
+              <label className="dashboard-period-filter">
+                <span>Period</span>
+                <select
+                  value={period}
+                  onChange={(event) => {
+                    setLoading(true);
+                    setError("");
+                    setPeriod(event.target.value as DashboardTrendPeriod);
+                  }}
+                >
+                  {TREND_PERIODS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
             </div>
           </div>
+          {dashboard ? (
+            <DashboardTrendChart
+              points={dashboard.trends.creditVsPayments}
+              grouping={dashboard.trends.grouping}
+            />
+          ) : (
+            <p className="dashboard-empty-message">
+              {loading ? "Loading trend data…" : "Trend data is unavailable."}
+            </p>
+          )}
         </article>
 
         <article className="dashboard-card dashboard-actions-card">
@@ -348,46 +279,6 @@ export function DashboardPage() {
             </Link>
           </div>
         </article>
-      </section>
-
-      <section className="dashboard-card dashboard-trends-card" aria-labelledby="dashboard-trends-title">
-        <div className="dashboard-card-heading">
-          <div>
-            <div className="dashboard-trend-heading-title">
-              <h2 id="dashboard-trends-title">Credit vs payments</h2>
-              <span>Recommended</span>
-            </div>
-            <p>Compare money given on credit against payments collected.</p>
-          </div>
-          <div className="dashboard-trend-heading-actions">
-            {loading && <span className="dashboard-chart-loading" role="status">Updating trend…</span>}
-            <label className="dashboard-period-filter">
-              <span>Period</span>
-              <select
-                value={period}
-                onChange={(event) => {
-                  setLoading(true);
-                  setError("");
-                  setPeriod(event.target.value as DashboardTrendPeriod);
-                }}
-              >
-                {TREND_PERIODS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </div>
-        {dashboard ? (
-          <DashboardTrendChart
-            points={dashboard.trends.creditVsPayments}
-            grouping={dashboard.trends.grouping}
-          />
-        ) : (
-          <p className="dashboard-empty-message">
-            {loading ? "Loading trend data…" : "Trend data is unavailable."}
-          </p>
-        )}
       </section>
 
       <section className="dashboard-attention-grid" aria-label="Customers requiring attention">

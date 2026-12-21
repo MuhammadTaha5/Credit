@@ -69,3 +69,34 @@ export type GetCustomersQuery = z.infer<
 export type CreateCustomerInput = z.infer<
     typeof createCustomerSchema
 >;
+
+
+
+
+const dateSchema = z.string().refine((value) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+    const date = new Date(`${value}T00:00:00.000Z`);
+
+    return !Number.isNaN(date.getTime()) &&
+        date.toISOString().slice(0, 10) === value;
+}, "Invalid date");
+
+export const updateOpeningBalanceSchema = z.object({
+    openingBalance: z.string()
+        .regex(/^-?\d+(\.\d{1,2})?$/, "Invalid opening balance")
+        .refine(
+            (value) => Math.abs(Number(value)) <= 9999999999.99,
+            "Opening balance exceeds the allowed amount"
+        ),
+
+    openingDate: dateSchema.nullable().optional(),
+
+    reason: z.string()
+        .trim()
+        .min(3, "Reason must be at least 3 characters")
+        .max(500, "Reason cannot exceed 500 characters"),
+}).strict();
+
+export type UpdateOpeningBalanceInput =
+    z.infer<typeof updateOpeningBalanceSchema>;

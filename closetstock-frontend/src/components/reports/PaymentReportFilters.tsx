@@ -2,7 +2,10 @@ import { useState } from "react";
 import type { PaymentMode } from "../../types/payments";
 import type { CustomerListItem } from "../../types/customers";
 import { PAYMENT_MODES } from "../../types/payments";
-import { addDaysToDateString, getTodayDateString } from "../../utils/date";
+import {
+  getMostRecentSaturdayDateString,
+  getTodayDateString,
+} from "../../utils/date";
 import { ReportCustomerPicker } from "./ReportCustomerPicker";
 import "./CreditReportFilters.css";
 import "./PaymentReportFilters.css";
@@ -34,7 +37,7 @@ export function PaymentReportFilters({
 }: PaymentReportFiltersProps) {
   const [initialRange] = useState(() => {
     const to = getTodayDateString();
-    return { from: addDaysToDateString(to, -30), to };
+    return { from: getMostRecentSaturdayDateString(), to };
   });
   const [from, setFrom] = useState(initialRange.from);
   const [to, setTo] = useState(initialRange.to);

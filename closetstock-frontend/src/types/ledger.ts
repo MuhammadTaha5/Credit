@@ -2,6 +2,12 @@ export type LedgerTransactionType = "opening" | "credit" | "payment";
 
 export type LedgerTypeFilter = "all" | LedgerTransactionType;
 
+export interface LedgerFilterState {
+  from: string;
+  to: string;
+  type: LedgerTypeFilter;
+}
+
 export interface LedgerTransaction {
   id: string;
   date: string;

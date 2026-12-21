@@ -61,6 +61,20 @@ export interface CreateCustomerPayload {
   defaultDueDays?: number | null;
 }
 
+export interface UpdateCustomerOpeningBalancePayload {
+  openingBalance: string;
+  openingDate?: string | null;
+  reason: string;
+}
+
+export interface CustomerOpeningBalanceUpdateResult {
+  customerId: number;
+  openingBalance: string;
+  openingDate: string | null;
+  balance: string;
+  balanceType: BalanceType;
+}
+
 export interface CreatedCustomerResult {
   id: number;
   name: string;

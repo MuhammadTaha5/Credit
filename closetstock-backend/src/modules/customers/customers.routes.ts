@@ -9,6 +9,7 @@ import {
     getCustomerDetailsController,
     getCustomerSummaryController,
     getCustomersController,
+    updateOpeningBalanceController,
 } from "./customers.controller";
 const router = Router();
 
@@ -29,6 +30,11 @@ router.post(
     "/",
     authorizeRoles("admin", "superadmin"),
     createCustomerController
+);
+router.patch(
+    "/:id/opening-balance",
+    authorizeRoles("superadmin"),
+    updateOpeningBalanceController
 );
 
 export default router;

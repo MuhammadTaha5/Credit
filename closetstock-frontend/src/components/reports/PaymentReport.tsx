@@ -17,7 +17,10 @@ import {
 import { getApiErrorMessage } from "../../api/client";
 import type { PaymentMode } from "../../types/payments";
 import { formatRs } from "../../utils/amountInWords";
-import { addDaysToDateString, getTodayDateString } from "../../utils/date";
+import {
+  getMostRecentSaturdayDateString,
+  getTodayDateString,
+} from "../../utils/date";
 import {
   PaymentReportFilters,
   type PaymentReportFilterValues,
@@ -33,7 +36,7 @@ function formatAmount(value: string): string {
 
 function initialFilters(): PaymentReportFilterValues {
   const to = getTodayDateString();
-  return { from: addDaysToDateString(to, -30), to };
+  return { from: getMostRecentSaturdayDateString(), to };
 }
 
 function modeClass(mode: PaymentMode): string {

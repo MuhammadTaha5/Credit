@@ -1,15 +1,31 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Download, FileSpreadsheet, MessageCircle, Printer } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  FileSpreadsheet,
+  MessageCircle,
+  Pencil,
+  Printer,
+  X,
+} from "lucide-react";
 import { getApiErrorMessage } from "../api/client";
-import { getCustomerByIdRequest } from "../api/customers";
+import {
+  getCustomerByIdRequest,
+  updateCustomerOpeningBalanceRequest,
+} from "../api/customers";
 import { getCustomerLedgerRequest } from "../api/ledger";
 import { AddCreditForm } from "../components/AddCreditForm";
 import { CustomerBalanceText } from "../components/CustomerBalanceText";
 import { CustomerLedger } from "../components/CustomerLedger";
 import { RecordPaymentForm } from "../components/RecordPaymentForm";
 import { useAuth } from "../context/auth-context";
-import type { BalanceType, CustomerDetail } from "../types/customers";
+import type {
+  BalanceType,
+  CustomerDetail,
+  UpdateCustomerOpeningBalancePayload,
+} from "../types/customers";
+import type { CustomerLedgerData, LedgerFilterState } from "../types/ledger";
 import { formatRs } from "../utils/amountInWords";
 import {
   exportCustomerLedgerCsv,
@@ -23,6 +39,12 @@ function formatDate(value: string | null): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toISOString().slice(0, 10);
+}
+
+function isValidOpeningDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 function buildWhatsAppUrl(phone: string, name: string, balance: string): string | null {
@@ -52,6 +74,37 @@ function formatSignedRs(value: number): string {
   return formatRs(value);
 }
 
+async function getLedgerForPrint(
+  customerId: number,
+  filters?: LedgerFilterState
+): Promise<CustomerLedgerData> {
+  const requestFilters = {
+    ...(filters
+      ? {
+          from: filters.from || undefined,
+          to: filters.to || undefined,
+          type: filters.type,
+        }
+      : { type: "all" as const }),
+    limit: 100,
+  };
+  const firstPage = await getCustomerLedgerRequest(customerId, {
+    ...requestFilters,
+    page: 1,
+  });
+  const transactions = [...firstPage.transactions];
+
+  for (let page = 2; page <= firstPage.pagination.totalPages; page += 1) {
+    const result = await getCustomerLedgerRequest(customerId, {
+      ...requestFilters,
+      page,
+    });
+    transactions.push(...result.transactions);
+  }
+
+  return { ...firstPage, transactions };
+}
+
 export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -61,9 +114,25 @@ export function CustomerDetailPage() {
   const [customer, setCustomer] = useState<CustomerDetail | null>(null);
   const [loading, setLoading] = useState(isValidId);
   const [ledgerRefreshTick, setLedgerRefreshTick] = useState(0);
-  const [exporting, setExporting] = useState<"csv" | "xls" | "print" | null>(
-    null
-  );
+  const [openingBalanceEditorOpen, setOpeningBalanceEditorOpen] = useState(false);
+  const [openingBalanceDraft, setOpeningBalanceDraft] = useState("");
+  const [openingDateDraft, setOpeningDateDraft] = useState("");
+  const [openingBalanceReason, setOpeningBalanceReason] = useState("");
+  const [openingBalanceSaving, setOpeningBalanceSaving] = useState(false);
+  const [openingBalanceError, setOpeningBalanceError] = useState("");
+  const [openingBalanceFieldErrors, setOpeningBalanceFieldErrors] = useState<{
+    openingBalance?: string;
+    openingDate?: string;
+    reason?: string;
+  }>({});
+  const [ledgerFilters, setLedgerFilters] = useState<LedgerFilterState>({
+    from: "",
+    to: "",
+    type: "all",
+  });
+  const [exporting, setExporting] = useState<
+    "csv" | "xls" | "print" | "print-filtered" | null
+  >(null);
   const [error, setError] = useState(
     isValidId ? "" : "Invalid customer ID."
   );
@@ -99,6 +168,19 @@ export function CustomerDetailPage() {
     };
   }, [numericId, isValidId]);
 
+  useEffect(() => {
+    if (!openingBalanceEditorOpen) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !openingBalanceSaving) {
+        setOpeningBalanceEditorOpen(false);
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [openingBalanceEditorOpen, openingBalanceSaving]);
+
   const handleBalanceUpdated = (
     balance: string,
     balanceType: BalanceType
@@ -109,15 +191,101 @@ export function CustomerDetailPage() {
     setLedgerRefreshTick((prev) => prev + 1);
   };
 
-  const handleExport = async (format: "csv" | "xls" | "print") => {
+  const openOpeningBalanceEditor = () => {
+    if (!customer) return;
+    setOpeningBalanceDraft(customer.openingBalance);
+    setOpeningDateDraft(customer.openingDate?.slice(0, 10) ?? "");
+    setOpeningBalanceReason("");
+    setOpeningBalanceError("");
+    setOpeningBalanceFieldErrors({});
+    setOpeningBalanceEditorOpen(true);
+  };
+
+  const closeOpeningBalanceEditor = () => {
+    if (openingBalanceSaving) return;
+    setOpeningBalanceEditorOpen(false);
+  };
+
+  const handleOpeningBalanceSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    if (!customer) return;
+
+    const openingBalance = openingBalanceDraft.trim();
+    const reason = openingBalanceReason.trim();
+    const fieldErrors: typeof openingBalanceFieldErrors = {};
+
+    if (!/^-?\d+(\.\d{1,2})?$/.test(openingBalance)) {
+      fieldErrors.openingBalance = "Enter a valid amount with up to 2 decimal places.";
+    } else if (Math.abs(Number(openingBalance)) > 9999999999.99) {
+      fieldErrors.openingBalance = "Opening balance exceeds the allowed amount.";
+    }
+
+    if (openingDateDraft && !isValidOpeningDate(openingDateDraft)) {
+      fieldErrors.openingDate = "Enter a valid opening date.";
+    }
+
+    if (reason.length < 3 || reason.length > 500) {
+      fieldErrors.reason = "Reason must be between 3 and 500 characters.";
+    }
+
+    setOpeningBalanceFieldErrors(fieldErrors);
+    setOpeningBalanceError("");
+    if (Object.keys(fieldErrors).length > 0) return;
+
+    const payload: UpdateCustomerOpeningBalancePayload = {
+      openingBalance,
+      openingDate: openingDateDraft || null,
+      reason,
+    };
+
+    setOpeningBalanceSaving(true);
+    try {
+      const result = await updateCustomerOpeningBalanceRequest(
+        customer.id,
+        payload
+      );
+      setCustomer((current) =>
+        current
+          ? {
+              ...current,
+              openingBalance: result.customer.openingBalance,
+              openingDate: result.customer.openingDate,
+              balance: result.customer.balance,
+              balanceType: result.customer.balanceType,
+            }
+          : current
+      );
+      setLedgerRefreshTick((current) => current + 1);
+      setOpeningBalanceEditorOpen(false);
+    } catch (requestError: unknown) {
+      setOpeningBalanceError(
+        getApiErrorMessage(
+          requestError,
+          "Unable to update customer opening balance."
+        )
+      );
+    } finally {
+      setOpeningBalanceSaving(false);
+    }
+  };
+
+  const handleExport = async (
+    format: "csv" | "xls" | "print" | "print-filtered"
+  ) => {
     if (!customer || exporting) return;
     setExporting(format);
 
     try {
-      const ledger = await getCustomerLedgerRequest(customer.id, {
-        page: 1,
-        limit: 100,
-      });
+      const ledger = format === "print"
+        ? await getLedgerForPrint(customer.id)
+        : format === "print-filtered"
+          ? await getLedgerForPrint(customer.id, ledgerFilters)
+          : await getCustomerLedgerRequest(customer.id, {
+            page: 1,
+            limit: 100,
+          });
 
       const preparedBy = user?.full_name || user?.username || "Staff";
 
@@ -126,7 +294,12 @@ export function CustomerDetailPage() {
       } else if (format === "csv") {
         exportCustomerLedgerCsv({ customer, ledger, preparedBy });
       } else {
-        printCustomerLedger({ customer, ledger, preparedBy });
+        printCustomerLedger({
+          customer,
+          ledger,
+          preparedBy,
+          filters: format === "print-filtered" ? ledgerFilters : undefined,
+        });
       }
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to export customer ledger."));
@@ -185,6 +358,7 @@ export function CustomerDetailPage() {
         ? "warn"
         : "ok";
   const fillWidth = balanceNum <= 0 ? 100 : usedRatio;
+  const isSuperadmin = user?.role === "superadmin";
 
   return (
     <div className="customer-detail-page">
@@ -290,10 +464,26 @@ export function CustomerDetailPage() {
       <CustomerLedger
         customerId={customer.id}
         refreshSignal={ledgerRefreshTick}
+        onFiltersChange={setLedgerFilters}
+        onPrintFiltered={() => void handleExport("print-filtered")}
+        isExporting={exporting !== null}
+        isPrintingFiltered={exporting === "print-filtered"}
       />
 
       <section className="customer-detail-card">
-        <h2>Customer Profile</h2>
+        <div className="customer-detail-card-heading">
+          <h2>Customer Profile</h2>
+          {isSuperadmin && (
+            <button
+              type="button"
+              className="customer-opening-balance-edit-btn"
+              onClick={openOpeningBalanceEditor}
+            >
+              <Pencil size={14} />
+              Edit opening balance
+            </button>
+          )}
+        </div>
 
         <div className="customer-detail-grid">
           <div className="customer-detail-item">
@@ -337,6 +527,136 @@ export function CustomerDetailPage() {
           </div>
         </div>
       </section>
+
+      {openingBalanceEditorOpen && (
+        <div
+          className="opening-balance-modal-backdrop"
+          role="presentation"
+          onClick={closeOpeningBalanceEditor}
+        >
+          <section
+            className="opening-balance-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="opening-balance-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="opening-balance-modal-heading">
+              <div>
+                <h2 id="opening-balance-modal-title">Edit opening balance</h2>
+                <p>Use a negative amount for a customer advance. Changes are recorded in the audit history.</p>
+              </div>
+              <button
+                type="button"
+                className="opening-balance-modal-close"
+                onClick={closeOpeningBalanceEditor}
+                disabled={openingBalanceSaving}
+                aria-label="Close edit opening balance"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form
+              className="opening-balance-form"
+              onSubmit={(event) => void handleOpeningBalanceSubmit(event)}
+              noValidate
+            >
+              <div className="opening-balance-form-grid">
+                <label className="opening-balance-field" htmlFor="opening-balance-input">
+                  Opening balance
+                  <input
+                    id="opening-balance-input"
+                    type="text"
+                    inputMode="decimal"
+                    value={openingBalanceDraft}
+                    onChange={(event) => setOpeningBalanceDraft(event.target.value)}
+                    aria-invalid={Boolean(openingBalanceFieldErrors.openingBalance)}
+                    aria-describedby={
+                      openingBalanceFieldErrors.openingBalance
+                        ? "opening-balance-error"
+                        : undefined
+                    }
+                    autoFocus
+                  />
+                  {openingBalanceFieldErrors.openingBalance && (
+                    <span id="opening-balance-error" className="opening-balance-field-error" role="alert">
+                      {openingBalanceFieldErrors.openingBalance}
+                    </span>
+                  )}
+                </label>
+
+                <label className="opening-balance-field" htmlFor="opening-date-input">
+                  Opening date <span>Optional</span>
+                  <input
+                    id="opening-date-input"
+                    type="date"
+                    value={openingDateDraft}
+                    onChange={(event) => setOpeningDateDraft(event.target.value)}
+                    aria-invalid={Boolean(openingBalanceFieldErrors.openingDate)}
+                    aria-describedby={
+                      openingBalanceFieldErrors.openingDate
+                        ? "opening-date-error"
+                        : undefined
+                    }
+                  />
+                  {openingBalanceFieldErrors.openingDate && (
+                    <span id="opening-date-error" className="opening-balance-field-error" role="alert">
+                      {openingBalanceFieldErrors.openingDate}
+                    </span>
+                  )}
+                </label>
+
+                <label className="opening-balance-field opening-balance-field--full" htmlFor="opening-balance-reason">
+                  Reason for change
+                  <textarea
+                    id="opening-balance-reason"
+                    rows={3}
+                    maxLength={500}
+                    value={openingBalanceReason}
+                    onChange={(event) => setOpeningBalanceReason(event.target.value)}
+                    aria-invalid={Boolean(openingBalanceFieldErrors.reason)}
+                    aria-describedby={
+                      openingBalanceFieldErrors.reason
+                        ? "opening-balance-reason-error"
+                        : undefined
+                    }
+                  />
+                  {openingBalanceFieldErrors.reason && (
+                    <span id="opening-balance-reason-error" className="opening-balance-field-error" role="alert">
+                      {openingBalanceFieldErrors.reason}
+                    </span>
+                  )}
+                </label>
+              </div>
+
+              {openingBalanceError && (
+                <p className="opening-balance-form-error" role="alert">
+                  {openingBalanceError}
+                </p>
+              )}
+
+              <div className="opening-balance-form-actions">
+                <button
+                  type="button"
+                  className="opening-balance-cancel-btn"
+                  onClick={closeOpeningBalanceEditor}
+                  disabled={openingBalanceSaving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="opening-balance-save-btn"
+                  disabled={openingBalanceSaving}
+                >
+                  {openingBalanceSaving ? "Saving..." : "Save changes"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
 
       <div>
         <Link to="/customers" className="back-to-users-link">

@@ -1,7 +1,10 @@
 import { useState } from "react";
 import type { CreditReportFilters as FilterValues } from "../../api/creditReports";
 import type { CustomerListItem } from "../../types/customers";
-import { addDaysToDateString, getTodayDateString } from "../../utils/date";
+import {
+  getMostRecentSaturdayDateString,
+  getTodayDateString,
+} from "../../utils/date";
 import { ReportCustomerPicker } from "./ReportCustomerPicker";
 import "./CreditReportFilters.css";
 
@@ -27,7 +30,7 @@ export function CreditReportFilters({
 }: CreditReportFiltersProps) {
   const [initialRange] = useState(() => {
     const to = getTodayDateString();
-    return { from: addDaysToDateString(to, -30), to };
+    return { from: getMostRecentSaturdayDateString(), to };
   });
   const [from, setFrom] = useState(initialRange.from);
   const [to, setTo] = useState(initialRange.to);

@@ -4,6 +4,7 @@ import { prisma } from "../../config/prisma";
 import type {
     CreateCustomerInput,
     GetCustomersQuery,
+    UpdateOpeningBalanceInput,
 } from "./customers.validation";
 
 export class CustomerServiceError extends Error {
@@ -234,6 +235,115 @@ export async function createCustomer(input: CreateCustomerInput) {
             );
         }
 
+        throw error;
+    }
+}
+// PATCH /customers/:id/opening-balance
+export async function updateCustomerOpeningBalance(
+    customerId: number,
+    input: UpdateOpeningBalanceInput,
+    userId: number,
+    ipAddress: string | null
+) {
+    try {
+        return await prisma.$transaction(async (tx) => {
+            // 1. Retrieve the existing customer.
+            const existing = await tx.customers.findUnique({
+                where: { id: customerId },
+                select: {
+                    id: true,
+                    opening_balance: true,
+                    opening_date: true,
+                },
+            });
+
+            if (!existing) {
+                throw new CustomerServiceError(
+                    "CUSTOMER_NOT_FOUND",
+                    "Customer not found",
+                    404
+                );
+            }
+
+            const nextOpeningDate =
+                input.openingDate !== undefined
+                    ? input.openingDate === null
+                        ? null
+                        : new Date(
+                            `${input.openingDate}T00:00:00.000Z`
+                        )
+                    : existing.opening_date;
+
+            const oldValues = {
+                openingBalance: existing.opening_balance.toFixed(2),
+                openingDate: existing.opening_date
+                    ? existing.opening_date.toISOString().slice(0, 10)
+                    : null,
+            };
+
+            const newValues = {
+                openingBalance: new Prisma.Decimal(
+                    input.openingBalance
+                ).toFixed(2),
+                openingDate: nextOpeningDate
+                    ? nextOpeningDate.toISOString().slice(0, 10)
+                    : null,
+            };
+
+            // 2. Update the opening balance and date.
+            await tx.customers.update({
+                where: { id: customerId },
+                data: {
+                    opening_balance: new Prisma.Decimal(
+                        input.openingBalance
+                    ),
+                    opening_date: nextOpeningDate,
+                },
+            });
+
+            // 3. Record the change in audit logs.
+            await tx.audit_logs.create({
+                data: {
+                    user_id: userId,
+                    customer_id: customerId,
+                    entity_type: "customer",
+                    entity_id: customerId,
+                    action: "opening_balance_changed",
+                    old_values: JSON.stringify(oldValues),
+                    new_values: JSON.stringify(newValues),
+                    reason: input.reason,
+                    ip_address: ipAddress,
+                },
+            });
+
+            // 4. Read the recalculated balance from the SQL view.
+            const balanceRecord =
+                await tx.customer_balance.findFirst({
+                    where: { id: customerId },
+                    select: {
+                        balance: true,
+                    },
+                });
+
+            if (!balanceRecord) {
+                throw new Error(
+                    "Updated customer balance could not be retrieved"
+                );
+            }
+
+            const balance = new Prisma.Decimal(
+                balanceRecord.balance
+            );
+
+            return {
+                customerId,
+                openingBalance: newValues.openingBalance,
+                openingDate: newValues.openingDate,
+                balance: balance.toFixed(2),
+                balanceType: getBalanceType(balance),
+            };
+        });
+    } catch (error) {
         throw error;
     }
 }

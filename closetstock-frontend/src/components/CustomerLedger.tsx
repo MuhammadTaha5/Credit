@@ -4,6 +4,7 @@ import {
   ChevronRight,
   ExternalLink,
   Paperclip,
+  Printer,
   X,
 } from "lucide-react";
 import { getApiErrorMessage } from "../api/client";
@@ -13,6 +14,7 @@ import {
 } from "../api/ledger";
 import type {
   LedgerPagination,
+  LedgerFilterState,
   LedgerSummary,
   LedgerTransaction,
   LedgerTypeFilter,
@@ -23,6 +25,10 @@ import "./CustomerLedger.css";
 interface CustomerLedgerProps {
   customerId: number;
   refreshSignal: number;
+  onFiltersChange: (filters: LedgerFilterState) => void;
+  onPrintFiltered: () => void;
+  isExporting: boolean;
+  isPrintingFiltered: boolean;
 }
 
 const DEFAULT_PAGINATION: LedgerPagination = {
@@ -56,6 +62,10 @@ function formatLedgerBalance(value: string): string {
 export function CustomerLedger({
   customerId,
   refreshSignal,
+  onFiltersChange,
+  onPrintFiltered,
+  isExporting,
+  isPrintingFiltered,
 }: CustomerLedgerProps) {
   const [fromInput, setFromInput] = useState("");
   const [toInput, setToInput] = useState("");
@@ -184,6 +194,7 @@ export function CustomerLedger({
     setAppliedFrom(fromInput);
     setAppliedTo(toInput);
     setPage(1);
+    onFiltersChange({ from: fromInput, to: toInput, type: typeFilter });
   };
 
   const handleClearFilters = () => {
@@ -195,6 +206,7 @@ export function CustomerLedger({
     setAppliedTo("");
     setTypeFilter("all");
     setPage(1);
+    onFiltersChange({ from: "", to: "", type: "all" });
   };
 
   const openEvidenceModal = (tx: LedgerTransaction) => {
@@ -256,10 +268,16 @@ export function CustomerLedger({
               id="ledger-type"
               value={typeFilter}
               onChange={(event) => {
+                const nextType = event.target.value as LedgerTypeFilter;
                 setLoading(true);
                 setError("");
-                setTypeFilter(event.target.value as LedgerTypeFilter);
+                setTypeFilter(nextType);
                 setPage(1);
+                onFiltersChange({
+                  from: appliedFrom,
+                  to: appliedTo,
+                  type: nextType,
+                });
               }}
             >
               <option value="all">All</option>
@@ -275,6 +293,16 @@ export function CustomerLedger({
             disabled={loading}
           >
             Filter
+          </button>
+
+          <button
+            type="button"
+            className="ledger-filter-print-btn"
+            onClick={onPrintFiltered}
+            disabled={isExporting}
+          >
+            <Printer size={14} />
+            {isPrintingFiltered ? "Preparing..." : "Print filtered"}
           </button>
 
           {hasActiveFilters && (

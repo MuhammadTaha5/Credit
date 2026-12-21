@@ -1,11 +1,12 @@
 import type { CustomerDetail } from "../types/customers";
-import type { CustomerLedgerData } from "../types/ledger";
+import type { CustomerLedgerData, LedgerFilterState } from "../types/ledger";
 import { amountToEnglishWords, formatRs } from "./amountInWords";
 
 interface LedgerExportParams {
   customer: CustomerDetail;
   ledger: CustomerLedgerData;
   preparedBy: string;
+  filters?: LedgerFilterState;
 }
 
 function getSafeFileName(name: string, ext: "csv" | "xls"): string {
@@ -301,6 +302,7 @@ export function printCustomerLedger({
   customer,
   ledger,
   preparedBy,
+  filters,
 }: LedgerExportParams) {
   const printWindow = window.open("", "_blank", "width=960,height=800");
   if (!printWindow) {
@@ -310,9 +312,11 @@ export function printCustomerLedger({
 
   const logoUrl = `${window.location.origin}/logo.png`;
   const closingBalance = Number(ledger.summary.closingBalance);
-  const openingBal = Number(customer.openingBalance);
   const totalDebit = Number(ledger.summary.totalDebit);
   const totalCredit = Number(ledger.summary.totalCredit);
+  const openingBal = filters?.from
+    ? closingBalance - totalDebit + totalCredit
+    : Number(customer.openingBalance);
 
   const closingWordsBase =
     amountToEnglishWords(ledger.summary.closingBalance) || "Zero rupees";
@@ -487,8 +491,9 @@ table.ledger tfoot td.num { text-align: right; font-variant-numeric: tabular-num
       </div>
       <div>
         <div class="info-label">Statement Details</div>
-        <div class="kv"><span class="k">From</span><span class="v">Inception</span></div>
-        <div class="kv"><span class="k">To</span><span class="v">${escapeHtml(issuedDate)}</span></div>
+        <div class="kv"><span class="k">From</span><span class="v">${escapeHtml(filters?.from ? formatDueDate(filters.from) : "Inception")}</span></div>
+        <div class="kv"><span class="k">To</span><span class="v">${escapeHtml(filters?.to ? formatDueDate(filters.to) : issuedDate)}</span></div>
+        ${filters?.type && filters.type !== "all" ? `<div class="kv"><span class="k">Type</span><span class="v">${escapeHtml(filters.type[0].toUpperCase() + filters.type.slice(1))}</span></div>` : ""}
         <div class="kv"><span class="k">Prepared By</span><span class="v">${escapeHtml(preparedBy)}</span></div>
       </div>
     </div>

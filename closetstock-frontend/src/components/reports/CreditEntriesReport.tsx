@@ -17,7 +17,10 @@ import {
 } from "../../api/creditReports";
 import { getApiErrorMessage } from "../../api/client";
 import { formatRs } from "../../utils/amountInWords";
-import { addDaysToDateString, getTodayDateString } from "../../utils/date";
+import {
+  getMostRecentSaturdayDateString,
+  getTodayDateString,
+} from "../../utils/date";
 import { CreditReportFilters } from "./CreditReportFilters";
 import "./CreditEntriesReport.css";
 
@@ -30,7 +33,7 @@ function formatAmount(value: string): string {
 
 function initialFilters(): FilterValues {
   const to = getTodayDateString();
-  return { from: addDaysToDateString(to, -30), to };
+  return { from: getMostRecentSaturdayDateString(), to };
 }
 
 export function CreditEntriesReport() {
