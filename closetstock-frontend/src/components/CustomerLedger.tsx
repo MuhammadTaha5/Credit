@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -13,7 +12,6 @@ import {
   getCustomerLedgerRequest,
 } from "../api/ledger";
 import type {
-  CreditPaymentStatus,
   LedgerPagination,
   LedgerSummary,
   LedgerTransaction,
@@ -45,12 +43,6 @@ function formatShortDate(value: string | null): string {
     year: "numeric",
     timeZone: "UTC",
   });
-}
-
-function getStatusClass(status: CreditPaymentStatus): string {
-  if (status === "Paid") return "paid";
-  if (status === "Partially Paid") return "partial";
-  return "unpaid";
 }
 
 function formatLedgerBalance(value: string): string {
@@ -344,7 +336,6 @@ export function CustomerLedger({
                   <th className="ledger-th-right">CREDIT</th>
                   <th className="ledger-th-right">BALANCE</th>
                   <th>DUE</th>
-                  <th>STATUS</th>
                   <th>PROOF</th>
                 </tr>
               </thead>
@@ -394,20 +385,6 @@ export function CustomerLedger({
                       </td>
                       <td className="ledger-date-cell">
                         {formatShortDate(tx.dueDate)}
-                      </td>
-                      <td>
-                        {tx.status ? (
-                          <span
-                            className={`ledger-status-badge ledger-status-badge--${getStatusClass(
-                              tx.status
-                            )}`}
-                          >
-                            {tx.status === "Paid" && <Check size={11} />}
-                            <span>{tx.status.toUpperCase()}</span>
-                          </span>
-                        ) : (
-                          "—"
-                        )}
                       </td>
                       <td>
                         {tx.proofUrl ? (
@@ -472,16 +449,6 @@ export function CustomerLedger({
                       {tx.dueDate ? `Due: ${formatShortDate(tx.dueDate)}` : ""}
                     </span>
                     <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                      {tx.status && (
-                        <span
-                          className={`ledger-status-badge ledger-status-badge--${getStatusClass(
-                            tx.status
-                          )}`}
-                        >
-                          {tx.status === "Paid" && <Check size={11} />}
-                          <span>{tx.status.toUpperCase()}</span>
-                        </span>
-                      )}
                       {tx.proofUrl && (
                         <button
                           type="button"

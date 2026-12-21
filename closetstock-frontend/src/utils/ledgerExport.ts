@@ -97,7 +97,6 @@ export function exportCustomerLedgerCsv({
       "Credit (Rs)",
       "Balance (Rs)",
       "Due Date",
-      "Status",
     ],
     ...ledger.transactions.map((tx) => [
       tx.date,
@@ -109,7 +108,6 @@ export function exportCustomerLedgerCsv({
       Number(tx.credit) > 0 ? tx.credit : "",
       tx.balance,
       tx.dueDate || "",
-      tx.status || "—",
     ]),
     [],
     [
@@ -161,14 +159,6 @@ export function exportCustomerLedgerExcel({
   const rowsHtml = ledger.transactions
     .map((tx, index) => {
       const isOpening = tx.type === "opening";
-      const statusClass =
-        tx.status === "Paid"
-          ? "age-paid"
-          : tx.status === "Partially Paid"
-            ? "age-due"
-            : tx.status === "Unpaid"
-              ? "age-overdue"
-              : "";
 
       return `
         <tr class="${isOpening ? "opening" : ""}">
@@ -182,7 +172,6 @@ export function exportCustomerLedgerExcel({
           <td class="num">${Number(tx.credit) > 0 ? escapeHtml(formatRs(tx.credit)) : ""}</td>
           <td class="num"><b>${escapeHtml(formatRs(tx.balance))}${Number(tx.balance) < 0 ? " (Adv.)" : ""}</b></td>
           <td>${escapeHtml(formatDueDate(tx.dueDate))}</td>
-          <td class="${statusClass}">${escapeHtml(tx.status || "—")}</td>
         </tr>`;
     })
     .join("");
@@ -209,9 +198,6 @@ export function exportCustomerLedgerExcel({
   .bal { font-size: 14pt; font-weight: bold; }
   .bal.dr { color: #b3261e; }
   .bal.cr { color: #1e7a34; }
-  .age-paid { background: #e7f6ea; color: #1e7a34; font-weight: bold; }
-  .age-due { background: #fff8e1; color: #8a5a00; font-weight: bold; }
-  .age-overdue { background: #fdecea; color: #b3261e; font-weight: bold; }
   .words-box { background: #f8f9fc; border: 1px solid #e8eaee; padding: 12px 16px; margin-top: 14px; }
   .words-label { font-size: 9pt; color: #888; text-transform: uppercase; letter-spacing: .5px; font-weight: bold; }
   .words-value { font-size: 12pt; font-weight: bold; margin-top: 4px; color: #222; }
@@ -266,7 +252,6 @@ export function exportCustomerLedgerExcel({
         <th class="num" style="width:95px">Credit</th>
         <th class="num" style="width:105px">Balance</th>
         <th style="width:90px">Due Date</th>
-        <th style="width:100px">Status</th>
       </tr>
     </thead>
     <tbody>
@@ -276,7 +261,7 @@ export function exportCustomerLedgerExcel({
       <tr>
         <td colspan="8" class="num">CLOSING BALANCE</td>
         <td class="num">${escapeHtml(formatRs(ledger.summary.closingBalance))}${closingBalance < 0 ? " (Adv.)" : ""}</td>
-        <td colspan="2"></td>
+        <td></td>
       </tr>
     </tfoot>
   </table>
