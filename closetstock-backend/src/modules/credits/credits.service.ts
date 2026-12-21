@@ -111,9 +111,12 @@ function formatCredit(credit: {
 }
 
 
+
 export async function createCreditEntry(
     customerId: number,
     input: CreateCreditInput,
+    userId: number,
+    ipAddress: string | null,
     temporaryImagePath?: string,
     imageExtension?: string
 ) {
@@ -177,86 +180,33 @@ export async function createCreditEntry(
                     },
                 });
 
-                // 2. Calculate the new credit's outstanding amount.
-                let remainingCredit = toCents(credit.amount);
-                let advanceApplied = 0n;
-
-                const advanceAllocations: {
-                    paymentId: number;
-                    allocatedAmount: string;
-                }[] = [];
-
-                // 3. Retrieve previous payments in FIFO order.
-                const payments = await tx.payments.findMany({
-                    where: {
+                // 2. Record credit creation in audit logs.
+                await tx.audit_logs.create({
+                    data: {
+                        user_id: userId,
                         customer_id: customerId,
-                    },
-                    orderBy: [
-                        { pay_date: "asc" },
-                        { id: "asc" },
-                    ],
-                    include: {
-                        payment_allocations: {
-                            select: {
-                                allocated_amount: true,
-                            },
-                        },
+                        entity_type: "credit",
+                        entity_id: credit.id,
+                        action: "created",
+                        old_values: null,
+                        new_values: JSON.stringify({
+                            entryDate: formatDate(credit.entry_date),
+                            dueDate: credit.due_date
+                                ? formatDate(credit.due_date)
+                                : null,
+                            billNo: credit.bill_no,
+                            invoiceNo: credit.invoice_no,
+                            amount: credit.amount.toFixed(2),
+                            description: credit.description,
+                            billImage: credit.bill_image,
+                            source: "manual",
+                        }),
+                        reason: "Credit entry created",
+                        ip_address: ipAddress,
                     },
                 });
 
-                // 4. Apply available unallocated payment amounts.
-                for (const payment of payments) {
-                    if (remainingCredit <= 0n) {
-                        break;
-                    }
-
-                    const paymentAmount = toCents(payment.amount);
-
-                    const alreadyAllocated =
-                        payment.payment_allocations.reduce(
-                            (total, allocation) =>
-                                total + toCents(allocation.allocated_amount),
-                            0n
-                        );
-
-                    const availableAdvance =
-                        paymentAmount - alreadyAllocated;
-
-                    if (availableAdvance < 0n) {
-                        throw new CreditServiceError(
-                            `Payment ${payment.id} has allocations exceeding its payment amount.`,
-                            409
-                        );
-                    }
-
-                    if (availableAdvance === 0n) {
-                        continue;
-                    }
-
-                    const allocationAmount =
-                        availableAdvance < remainingCredit
-                            ? availableAdvance
-                            : remainingCredit;
-
-                    // 5. Create the allocation.
-                    await tx.payment_allocations.create({
-                        data: {
-                            payment_id: payment.id,
-                            credit_entry_id: credit.id,
-                            allocated_amount: fromCents(allocationAmount),
-                        },
-                    });
-
-                    remainingCredit -= allocationAmount;
-                    advanceApplied += allocationAmount;
-
-                    advanceAllocations.push({
-                        paymentId: payment.id,
-                        allocatedAmount: fromCents(allocationAmount),
-                    });
-                }
-
-                // 6. Get the updated customer balance.
+                // 3. Get the updated customer balance.
                 const balanceRecord =
                     await tx.customer_balance.findFirst({
                         where: { id: customerId },
@@ -270,9 +220,6 @@ export async function createCreditEntry(
                 return {
                     credit,
                     balance,
-                    advanceApplied,
-                    remainingCredit,
-                    advanceAllocations,
                 };
             },
             {
@@ -292,12 +239,6 @@ export async function createCreditEntry(
                 : result.balance < 0
                     ? "advance"
                     : "settled",
-
-            advanceApplied: fromCents(result.advanceApplied),
-
-            remainingCredit: fromCents(result.remainingCredit),
-
-            advanceAllocations: result.advanceAllocations,
         };
     } catch (error) {
         // If the database transaction fails, remove the uploaded image.
@@ -310,6 +251,7 @@ export async function createCreditEntry(
         throw error;
     }
 }
+
 
 export async function getCreditById(
     customerId: number,
