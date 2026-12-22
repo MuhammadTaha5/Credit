@@ -280,10 +280,11 @@ export function CustomerLedger({
                 });
               }}
             >
-              <option value="all">All</option>
+              <option value="all">All Transactions</option>
+              <option value="opening">Opening Balance</option>
               <option value="credit">Credit</option>
               <option value="payment">Payment</option>
-              <option value="opening">Opening</option>
+              <option value="discount">Discount</option>
             </select>
           </div>
 
@@ -347,7 +348,7 @@ export function CustomerLedger({
           <p className="users-empty-subtitle">
             {hasActiveFilters
               ? "Try adjusting your date range or transaction type."
-              : "Credits, payments, and opening balances will appear here."}
+              : "Credits, payments, discounts, and opening balances will appear here."}
           </p>
         </div>
       ) : (
@@ -439,6 +440,8 @@ export function CustomerLedger({
             {transactions.map((tx) => {
               const hasDebit = Number(tx.debit) > 0;
               const hasCredit = Number(tx.credit) > 0;
+              const creditLabel =
+                tx.type === "discount" ? "Discount" : "Credit";
 
               return (
                 <article key={`m-${tx.id}`} className="ledger-mobile-card">
@@ -456,7 +459,7 @@ export function CustomerLedger({
                       {hasDebit
                         ? `Debit: ${formatRs(tx.debit)}`
                         : hasCredit
-                          ? `Credit: ${formatRs(tx.credit)}`
+                          ? `${creditLabel}: ${formatRs(tx.credit)}`
                           : "—"}
                     </span>
                     <strong>Bal: {formatLedgerBalance(tx.balance)}</strong>

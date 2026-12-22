@@ -75,6 +75,29 @@ export interface CustomerOpeningBalanceUpdateResult {
   balanceType: BalanceType;
 }
 
+export interface CreateCustomerDiscountPayload {
+  amount: string;
+  adjustmentDate: string;
+  reason: string;
+}
+
+export interface CustomerDiscountResult {
+  adjustment: {
+    id: number;
+    customerId: number;
+    amount: string;
+    adjustmentDate: string;
+    reason: string;
+    createdAt: string;
+  };
+  customer: {
+    id: number;
+    name: string;
+    balance: string;
+    balanceType: BalanceType;
+  };
+}
+
 export interface CreatedCustomerResult {
   id: number;
   name: string;

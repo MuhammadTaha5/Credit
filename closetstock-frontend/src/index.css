@@ -41,9 +41,9 @@
 }
 
 :root[data-accent="yellow"] {
-  --accent: #eab308;
-  --accent-hover: #ca8a04;
-  --accent-soft: #fef9c3;
+  --accent: #F5C204;
+  --accent-hover: #DDAF00;
+  --accent-soft: #FFF8D6;
 }
 
 :root[data-theme="dark"][data-accent="blue"] {
@@ -55,9 +55,9 @@
 }
 
 :root[data-theme="dark"][data-accent="yellow"] {
-  --accent: #facc15;
-  --accent-hover: #eab308;
-  --accent-soft: #422006;
+  --accent: #F5C204;
+  --accent-hover: #FFD633;
+  --accent-soft: #453708;
 }
 
 :root[data-accent="yellow"] .credit-report-apply-button,
@@ -66,12 +66,25 @@
 :root[data-accent="yellow"] .dashboard-action-link--primary,
 :root[data-accent="yellow"] .bulk-entry-button--primary,
 :root[data-accent="yellow"] .customers-search-btn {
-  color: #422006;
+  color: #292000;
+}
+
+:root[data-accent="yellow"] .reports-tabs button.active {
+  color: #8A6900;
+  border-color: #F5C204;
+}
+
+:root[data-accent="yellow"] .reports-page-eyebrow {
+  color: #A17A00;
 }
 
 :root[data-theme="dark"][data-accent="yellow"] .reports-tabs button.active {
-  color: #fde68a;
-  border-color: #713f12;
+  color: #F5C204;
+  border-color: #453708;
+}
+
+:root[data-theme="dark"][data-accent="yellow"] .reports-page-eyebrow {
+  color: #F5C204;
 }
 
 * {

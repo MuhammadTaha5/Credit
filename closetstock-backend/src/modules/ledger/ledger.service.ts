@@ -1,7 +1,8 @@
+
 import { prisma } from "../../config/prisma";
 import type { LedgerQuery } from "./ledger.validation";
 
-type LedgerType = "opening" | "credit" | "payment";
+type LedgerType = "opening" | "credit" | "payment" | "discount";
 
 interface LedgerTransaction {
   id: string;
@@ -75,6 +76,7 @@ function compareTransactions(
     opening: 0,
     credit: 1,
     payment: 2,
+    discount: 3,
   };
 
   if (order[a.type] !== order[b.type]) {
@@ -109,7 +111,7 @@ export async function getCustomerLedger(
     throw new LedgerNotFoundError();
   }
 
-  const [credits, payments] = await Promise.all([
+  const [credits, payments, adjustments] = await Promise.all([
     prisma.credit_entries.findMany({
       where: { customer_id: customerId },
       orderBy: [{ entry_date: "asc" }, { id: "asc" }],
@@ -118,6 +120,11 @@ export async function getCustomerLedger(
     prisma.payments.findMany({
       where: { customer_id: customerId },
       orderBy: [{ pay_date: "asc" }, { id: "asc" }],
+    }),
+
+    prisma.balance_adjustments.findMany({
+      where: { customer_id: customerId },
+      orderBy: [{ adjustment_date: "asc" }, { id: "asc" }],
     }),
   ]);
 
@@ -136,14 +143,11 @@ export async function getCustomerLedger(
         type: "opening",
         billNo: null,
         invoiceNo: null,
-
         description: "Opening balance from manual system",
         debit: openingBalance > 0n ? fromCents(openingBalance) : "0.00",
         credit: openingBalance < 0n ? fromCents(-openingBalance) : "0.00",
-
         balance: "0.00",
         dueDate: null,
-
         proofUrl: null,
         sortId: 0,
       });
@@ -152,8 +156,6 @@ export async function getCustomerLedger(
 
   // 2. Credit entries
   // Credits increase the customer's outstanding balance.
-  // No payment or advance is allocated to individual bills.
-
   for (const credit of credits) {
     const amount = toCents(credit.amount);
 
@@ -174,7 +176,9 @@ export async function getCustomerLedger(
       sortId: credit.id,
     });
   }
+
   // 3. Payments
+  // Payments reduce the customer's outstanding balance.
   for (const payment of payments) {
     const amount = toCents(payment.amount);
 
@@ -189,9 +193,6 @@ export async function getCustomerLedger(
       credit: fromCents(amount),
       balance: "0.00",
       dueDate: null,
-
-      // Payment proof URL will be populated when the authenticated
-      // payment-proof image endpoint is registered.
       proofUrl: payment.proof_image
         ? `/api/v1/customers/${customerId}/payments/${payment.id}/image`
         : null,
@@ -199,7 +200,29 @@ export async function getCustomerLedger(
     });
   }
 
-  // 4. Sort the complete timeline before calculating balances.
+  // 4. Discounts
+  // Discounts reduce the customer's outstanding balance.
+  // They are NOT payments and must remain separately identifiable.
+  for (const adjustment of adjustments) {
+    const amount = toCents(adjustment.amount);
+
+    transactions.push({
+      id: `discount-${adjustment.id}`,
+      date: formatDate(adjustment.adjustment_date)!,
+      type: "discount",
+      billNo: null,
+      invoiceNo: null,
+      description: adjustment.reason,
+      debit: "0.00",
+      credit: fromCents(amount),
+      balance: "0.00",
+      dueDate: null,
+      proofUrl: null,
+      sortId: adjustment.id,
+    });
+  }
+
+  // 5. Sort the complete timeline before calculating balances.
   transactions.sort(compareTransactions);
 
   let runningBalance = 0n;
@@ -211,7 +234,7 @@ export async function getCustomerLedger(
     transaction.balance = fromCents(runningBalance);
   }
 
-  // 5. Apply the date range after calculating all balances.
+  // 6. Apply the date range after calculating all balances.
   const dateFilteredTransactions = transactions.filter((transaction) => {
     if (filters.from && transaction.date < filters.from) {
       return false;
@@ -236,7 +259,6 @@ export async function getCustomerLedger(
   );
 
   // Find the closing balance at the end of the selected period.
-  // If no 'to' date is supplied, use the latest available transaction.
   const cutoffDate =
     filters.to ??
     transactions.reduce<string | null>(
@@ -259,7 +281,7 @@ export async function getCustomerLedger(
     }
   }
 
-  // 6. Apply the type filter after summary and balances are calculated.
+  // 7. Apply the type filter after summary and balances are calculated.
   const filteredTransactions =
     filters.type === "all"
       ? dateFilteredTransactions
@@ -267,7 +289,7 @@ export async function getCustomerLedger(
           (transaction) => transaction.type === filters.type,
         );
 
-  // 7. Pagination
+  // 8. Pagination
   const totalRecords = filteredTransactions.length;
   const totalPages = Math.ceil(totalRecords / filters.limit);
   const offset = (filters.page - 1) * filters.limit;

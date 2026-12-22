@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { getApiErrorMessage } from "../api/client";
 import {
+  createCustomerDiscountRequest,
   getCustomerByIdRequest,
   updateCustomerOpeningBalanceRequest,
 } from "../api/customers";
@@ -22,6 +23,7 @@ import { RecordPaymentForm } from "../components/RecordPaymentForm";
 import { useAuth } from "../context/auth-context";
 import type {
   BalanceType,
+  CreateCustomerDiscountPayload,
   CustomerDetail,
   UpdateCustomerOpeningBalancePayload,
 } from "../types/customers";
@@ -45,6 +47,22 @@ function isValidOpeningDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function getLocalDate(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+function amountToCents(value: string): bigint {
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+}
+
+function centsToAmount(value: bigint): string {
+  return `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
 }
 
 function buildWhatsAppUrl(phone: string, name: string, balance: string): string | null {
@@ -125,6 +143,17 @@ export function CustomerDetailPage() {
     openingDate?: string;
     reason?: string;
   }>({});
+  const [discountModalOpen, setDiscountModalOpen] = useState(false);
+  const [discountAmountDraft, setDiscountAmountDraft] = useState("");
+  const [discountDateDraft, setDiscountDateDraft] = useState("");
+  const [discountReasonDraft, setDiscountReasonDraft] = useState("");
+  const [discountSaving, setDiscountSaving] = useState(false);
+  const [discountError, setDiscountError] = useState("");
+  const [discountFieldErrors, setDiscountFieldErrors] = useState<{
+    amount?: string;
+    adjustmentDate?: string;
+    reason?: string;
+  }>({});
   const [ledgerFilters, setLedgerFilters] = useState<LedgerFilterState>({
     from: "",
     to: "",
@@ -180,6 +209,19 @@ export function CustomerDetailPage() {
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
   }, [openingBalanceEditorOpen, openingBalanceSaving]);
+
+  useEffect(() => {
+    if (!discountModalOpen) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !discountSaving) {
+        setDiscountModalOpen(false);
+      }
+    };
+
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, [discountModalOpen, discountSaving]);
 
   const handleBalanceUpdated = (
     balance: string,
@@ -271,6 +313,94 @@ export function CustomerDetailPage() {
     }
   };
 
+  const openDiscountModal = () => {
+    if (!customer || Number(customer.balance) <= 0) return;
+    setDiscountAmountDraft("");
+    setDiscountDateDraft(getLocalDate());
+    setDiscountReasonDraft("");
+    setDiscountError("");
+    setDiscountFieldErrors({});
+    setDiscountModalOpen(true);
+  };
+
+  const closeDiscountModal = () => {
+    if (discountSaving) return;
+    setDiscountModalOpen(false);
+  };
+
+  const handleDiscountSubmit = async (
+    event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
+    if (!customer) return;
+
+    const amount = discountAmountDraft.trim();
+    const adjustmentDate = discountDateDraft;
+    const reason = discountReasonDraft.trim();
+    const fieldErrors: typeof discountFieldErrors = {};
+    const currentBalance = Number(customer.balance);
+
+    if (!Number.isFinite(currentBalance) || currentBalance <= 0) {
+      setDiscountFieldErrors({});
+      setDiscountError("This customer has no outstanding balance to discount.");
+      return;
+    }
+
+    if (!/^\d{1,10}(\.\d{1,2})?$/.test(amount) || amountToCents(amount) <= 0n) {
+      fieldErrors.amount = "Enter a positive amount with up to 2 decimal places.";
+    } else if (
+      amountToCents(amount) > amountToCents(customer.balance)
+    ) {
+      fieldErrors.amount = "Discount cannot exceed the outstanding balance.";
+    }
+
+    if (!isValidOpeningDate(adjustmentDate)) {
+      fieldErrors.adjustmentDate = "Enter a valid adjustment date.";
+    }
+
+    if (reason.length < 3 || reason.length > 500) {
+      fieldErrors.reason = "Reason must be between 3 and 500 characters.";
+    }
+
+    setDiscountFieldErrors(fieldErrors);
+    setDiscountError("");
+
+    if (Object.keys(fieldErrors).length > 0) return;
+
+    const payload: CreateCustomerDiscountPayload = {
+      amount,
+      adjustmentDate,
+      reason,
+    };
+
+    setDiscountSaving(true);
+    try {
+      const { result } = await createCustomerDiscountRequest(
+        customer.id,
+        payload
+      );
+      setCustomer((current) =>
+        current
+          ? {
+              ...current,
+              balance: result.customer.balance,
+              balanceType: result.customer.balanceType,
+            }
+          : current
+      );
+      setDiscountModalOpen(false);
+    } catch (requestError: unknown) {
+      setDiscountError(
+        getApiErrorMessage(
+          requestError,
+          "Unable to apply the customer discount."
+        )
+      );
+    } finally {
+      setDiscountSaving(false);
+    }
+  };
+
   const handleExport = async (
     format: "csv" | "xls" | "print" | "print-filtered"
   ) => {
@@ -359,6 +489,20 @@ export function CustomerDetailPage() {
         : "ok";
   const fillWidth = balanceNum <= 0 ? 100 : usedRatio;
   const isSuperadmin = user?.role === "superadmin";
+  const discountAmountCents =
+    /^\d{1,10}(\.\d{1,2})?$/.test(discountAmountDraft)
+      ? amountToCents(discountAmountDraft)
+      : null;
+  const customerBalanceCents =
+    Number.isFinite(balanceNum) && balanceNum > 0
+      ? amountToCents(customer.balance)
+      : 0n;
+  const discountPreviewCents =
+    discountAmountCents !== null &&
+    discountAmountCents > 0n &&
+    discountAmountCents <= customerBalanceCents
+      ? customerBalanceCents - discountAmountCents
+      : null;
 
   return (
     <div className="customer-detail-page">
@@ -444,6 +588,17 @@ export function CustomerDetailPage() {
               <Printer size={13} />
               <span>{exporting === "print" ? "Preparing..." : "Print"}</span>
             </button>
+
+            {isSuperadmin && (
+              <button
+                type="button"
+                className="detail-tool-btn detail-tool-btn--discount"
+                onClick={openDiscountModal}
+                disabled={!Number.isFinite(balanceNum) || balanceNum <= 0}
+              >
+                <span>Give Discount</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -527,6 +682,202 @@ export function CustomerDetailPage() {
           </div>
         </div>
       </section>
+
+      {discountModalOpen && (
+        <div
+          className="opening-balance-modal-backdrop"
+          role="presentation"
+          onClick={closeDiscountModal}
+        >
+          <section
+            className="opening-balance-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="discount-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="opening-balance-modal-heading">
+              <div>
+                <h2 id="discount-modal-title">Give customer discount</h2>
+                <p>
+                  Apply a discount to {customer.name}'s outstanding balance.
+                  This is not a payment.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="opening-balance-modal-close"
+                onClick={closeDiscountModal}
+                disabled={discountSaving}
+                aria-label="Close discount form"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="customer-detail-item">
+              <span className="customer-detail-item-label">
+                Current outstanding balance
+              </span>
+              <span className="customer-detail-item-value">
+                {formatRs(customer.balance)}
+              </span>
+            </div>
+
+            <form
+              className="opening-balance-form"
+              onSubmit={(event) => void handleDiscountSubmit(event)}
+              noValidate
+            >
+              <div className="opening-balance-form-grid">
+                <label
+                  className="opening-balance-field"
+                  htmlFor="discount-amount-input"
+                >
+                  Discount amount
+                  <input
+                    id="discount-amount-input"
+                    type="text"
+                    inputMode="decimal"
+                    value={discountAmountDraft}
+                    onChange={(event) => {
+                      setDiscountAmountDraft(event.target.value);
+                      setDiscountFieldErrors((current) => ({
+                        ...current,
+                        amount: undefined,
+                      }));
+                      setDiscountError("");
+                    }}
+                    aria-invalid={Boolean(discountFieldErrors.amount)}
+                    aria-describedby={
+                      discountFieldErrors.amount
+                        ? "discount-amount-error"
+                        : undefined
+                    }
+                    autoFocus
+                  />
+                  {discountFieldErrors.amount && (
+                    <span
+                      id="discount-amount-error"
+                      className="opening-balance-field-error"
+                      role="alert"
+                    >
+                      {discountFieldErrors.amount}
+                    </span>
+                  )}
+                </label>
+
+                <label
+                  className="opening-balance-field"
+                  htmlFor="discount-date-input"
+                >
+                  Adjustment date
+                  <input
+                    id="discount-date-input"
+                    type="date"
+                    value={discountDateDraft}
+                    onChange={(event) => {
+                      setDiscountDateDraft(event.target.value);
+                      setDiscountFieldErrors((current) => ({
+                        ...current,
+                        adjustmentDate: undefined,
+                      }));
+                      setDiscountError("");
+                    }}
+                    aria-invalid={Boolean(discountFieldErrors.adjustmentDate)}
+                    aria-describedby={
+                      discountFieldErrors.adjustmentDate
+                        ? "discount-date-error"
+                        : undefined
+                    }
+                  />
+                  {discountFieldErrors.adjustmentDate && (
+                    <span
+                      id="discount-date-error"
+                      className="opening-balance-field-error"
+                      role="alert"
+                    >
+                      {discountFieldErrors.adjustmentDate}
+                    </span>
+                  )}
+                </label>
+
+                <label
+                  className="opening-balance-field opening-balance-field--full"
+                  htmlFor="discount-reason-input"
+                >
+                  Reason
+                  <textarea
+                    id="discount-reason-input"
+                    rows={3}
+                    maxLength={500}
+                    value={discountReasonDraft}
+                    onChange={(event) => {
+                      setDiscountReasonDraft(event.target.value);
+                      setDiscountFieldErrors((current) => ({
+                        ...current,
+                        reason: undefined,
+                      }));
+                      setDiscountError("");
+                    }}
+                    aria-invalid={Boolean(discountFieldErrors.reason)}
+                    aria-describedby={
+                      discountFieldErrors.reason
+                        ? "discount-reason-error"
+                        : undefined
+                    }
+                  />
+                  {discountFieldErrors.reason && (
+                    <span
+                      id="discount-reason-error"
+                      className="opening-balance-field-error"
+                      role="alert"
+                    >
+                      {discountFieldErrors.reason}
+                    </span>
+                  )}
+                  <span>{discountReasonDraft.length}/500</span>
+                </label>
+              </div>
+
+              {discountPreviewCents !== null && (
+                <p className="discount-balance-preview">
+                  Remaining balance:{" "}
+                  {formatRs(centsToAmount(discountPreviewCents))}
+                </p>
+              )}
+
+              {discountError && (
+                <p className="opening-balance-form-error" role="alert">
+                  {discountError}
+                </p>
+              )}
+
+              <div className="opening-balance-form-actions">
+                <button
+                  type="button"
+                  className="opening-balance-cancel-btn"
+                  onClick={closeDiscountModal}
+                  disabled={discountSaving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="opening-balance-save-btn"
+                  disabled={
+                    discountSaving ||
+                    !Number.isFinite(balanceNum) ||
+                    balanceNum <= 0
+                  }
+                >
+                  {discountSaving ? "Applying..." : "Apply discount"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
 
       {openingBalanceEditorOpen && (
         <div

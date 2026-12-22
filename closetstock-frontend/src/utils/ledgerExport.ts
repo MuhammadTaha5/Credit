@@ -317,6 +317,31 @@ export function printCustomerLedger({
   const openingBal = filters?.from
     ? closingBalance - totalDebit + totalCredit
     : Number(customer.openingBalance);
+  const closingSummaryCard = `
+    <div class="sum-item closing">
+      <div class="sum-label">Closing Balance</div>
+      <div class="sum-value ${closingBalance > 0 ? "dr" : closingBalance < 0 ? "cr" : ""}">
+        <span class="curr">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(closingBalance)))}${closingBalance < 0 ? " CR" : ""}
+      </div>
+    </div>`;
+  const summaryHtml = `
+    <div class="summary-grid${filters ? " summary-grid--closing-only" : ""}">
+      ${filters
+        ? ""
+        : `<div class="sum-item">
+            <div class="sum-label">Opening Balance</div>
+            <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(openingBal)))}${openingBal < 0 ? " CR" : ""}</div>
+          </div>
+          <div class="sum-item">
+            <div class="sum-label">Total Debit (Bills)</div>
+            <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(totalDebit))}</div>
+          </div>
+          <div class="sum-item">
+            <div class="sum-label">Total Credit (Payments + Discounts)</div>
+            <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(totalCredit))}</div>
+          </div>`}
+      ${closingSummaryCard}
+    </div>`;
 
   const closingWordsBase =
     amountToEnglishWords(ledger.summary.closingBalance) || "Zero rupees";
@@ -347,7 +372,13 @@ export function printCustomerLedger({
           <td class="center">${isOpening ? 0 : index + 1}</td>
           <td class="date">${escapeHtml(formatDueDate(tx.date))}</td>
           <td><span class="type-tag ${tx.type}">${escapeHtml(
-              isOpening ? "Opening Balance" : isCredit ? "Credit" : "Payment"
+              isOpening
+                ? "Opening Balance"
+                : isCredit
+                  ? "Credit"
+                  : tx.type === "discount"
+                    ? "Discount"
+                    : "Payment"
             )}</span></td>
           <td>${escapeHtml(tx.billNo || "—")}</td>
           <td class="num amount-debit">${debitNum > 0 ? escapeHtml(formatPrintPkr(debitNum)) : ""}</td>
@@ -411,6 +442,7 @@ body {
   display: grid; grid-template-columns: repeat(4, 1fr);
   border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); margin-bottom: 22px;
 }
+.summary-grid--closing-only { grid-template-columns: 1fr; }
 .sum-item { padding: 14px 16px; border-right: 1px solid var(--line); }
 .sum-item:last-child { border-right: 0; }
 .sum-label { font-size: 9.5px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 7px; }
@@ -498,26 +530,7 @@ table.ledger tfoot td.num { text-align: right; font-variant-numeric: tabular-num
       </div>
     </div>
 
-    <div class="summary-grid">
-      <div class="sum-item">
-        <div class="sum-label">Opening Balance</div>
-        <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(openingBal)))}${openingBal < 0 ? " CR" : ""}</div>
-      </div>
-      <div class="sum-item">
-        <div class="sum-label">Total Debit (Bills)</div>
-        <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(totalDebit))}</div>
-      </div>
-      <div class="sum-item">
-        <div class="sum-label">Total Credit (Payments)</div>
-        <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(totalCredit))}</div>
-      </div>
-      <div class="sum-item closing">
-        <div class="sum-label">Closing Balance</div>
-        <div class="sum-value ${closingBalance > 0 ? "dr" : closingBalance < 0 ? "cr" : ""}">
-          <span class="curr">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(closingBalance)))}${closingBalance < 0 ? " CR" : ""}
-        </div>
-      </div>
-    </div>
+    ${summaryHtml}
 
     <table class="ledger">
       <thead>
@@ -535,8 +548,8 @@ table.ledger tfoot td.num { text-align: right; font-variant-numeric: tabular-num
       <tfoot>
         <tr>
           <td colspan="4" style="text-align:right;padding-right:16px">Closing Balance</td>
-          <td class="num">${totalDebit > 0 ? escapeHtml(formatPrintPkr(totalDebit)) : ""}</td>
-          <td class="num">${totalCredit > 0 ? escapeHtml(formatPrintPkr(totalCredit)) : ""}</td>
+          <td class="num">${!filters && totalDebit > 0 ? escapeHtml(formatPrintPkr(totalDebit)) : ""}</td>
+          <td class="num">${!filters && totalCredit > 0 ? escapeHtml(formatPrintPkr(totalCredit)) : ""}</td>
           <td class="num"><span style="font-size:10px;color:#64748b;margin-right:4px">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(closingBalance)))}${closingBalance < 0 ? " CR" : ""}</td>
         </tr>
       </tfoot>

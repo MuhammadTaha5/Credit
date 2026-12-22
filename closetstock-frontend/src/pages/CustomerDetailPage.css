@@ -162,6 +162,10 @@
   background: var(--accent);
 }
 
+.detail-tool-btn--discount {
+  background: #059669;
+}
+
 /* Side-by-Side Credit & Payment Forms */
 .customer-ledger-forms-grid {
   display: grid;
@@ -378,6 +382,17 @@
 
 .opening-balance-form-error {
   margin: 14px 0 0;
+}
+
+.discount-balance-preview {
+  margin: 14px 0 0;
+  color: #047857;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+:root[data-theme="dark"] .discount-balance-preview {
+  color: #6ee7b7;
 }
 
 .opening-balance-form-actions {

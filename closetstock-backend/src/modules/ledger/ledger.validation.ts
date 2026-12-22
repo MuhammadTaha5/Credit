@@ -25,7 +25,7 @@ export const ledgerQuerySchema = z
         to: dateSchema.optional(),
 
         type: z
-            .enum(["all", "credit", "payment", "opening"])
+            .enum(["all", "opening", "credit", "payment", "discount"])
             .default("all"),
 
         page: z.coerce.number().int().positive().default(1),

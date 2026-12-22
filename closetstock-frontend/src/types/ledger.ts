@@ -1,4 +1,8 @@
-export type LedgerTransactionType = "opening" | "credit" | "payment";
+export type LedgerTransactionType =
+  | "opening"
+  | "credit"
+  | "payment"
+  | "discount";
 
 export type LedgerTypeFilter = "all" | LedgerTransactionType;
 

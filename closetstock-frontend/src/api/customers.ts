@@ -2,6 +2,8 @@ import { apiClient } from "./client";
 import type { ApiResponse } from "../types/auth";
 import type {
   CreateCustomerPayload,
+  CreateCustomerDiscountPayload,
+  CustomerDiscountResult,
   CreatedCustomerResult,
   CustomerOpeningBalanceUpdateResult,
   CustomerDetail,
@@ -116,5 +118,26 @@ export async function updateCustomerOpeningBalanceRequest(
     customer,
     message:
       response.data.message || "Customer opening balance updated successfully",
+  };
+}
+
+export async function createCustomerDiscountRequest(
+  id: number,
+  payload: CreateCustomerDiscountPayload
+): Promise<{ result: CustomerDiscountResult; message: string }> {
+  const response = await apiClient.post<ApiResponse<CustomerDiscountResult>>(
+    `/customers/${id}/discount`,
+    payload
+  );
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(
+      response.data.message || "Unable to create customer discount."
+    );
+  }
+
+  return {
+    result: response.data.data,
+    message: response.data.message || "Customer discount created successfully",
   };
 }
