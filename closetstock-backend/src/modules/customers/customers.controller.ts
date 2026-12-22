@@ -1,18 +1,20 @@
 import type { Request, Response } from "express";
 import {
-  createCustomerSchema,
-  customerIdParamSchema,
-  getCustomersQuerySchema,
-  updateOpeningBalanceSchema,
+    createCustomerSchema,
+    createDiscountSchema,
+    customerIdParamSchema,
+    getCustomersQuerySchema,
+    updateOpeningBalanceSchema,
 } from "./customers.validation";
 
 import {
-  createCustomer,
-  CustomerServiceError,
-  getCustomerById,
-  getCustomerSummary,
-  getCustomers,
-  updateCustomerOpeningBalance,
+    createCustomer,
+    createCustomerDiscount,
+    CustomerServiceError,
+    getCustomerById,
+    getCustomerSummary,
+    getCustomers,
+    updateCustomerOpeningBalance,
 } from "./customers.service";
 
 function handleError(res: Response, error: unknown, operation: string) {
@@ -166,4 +168,51 @@ export async function updateOpeningBalanceController(
   } catch (error) {
     return handleError(res, error, "Update customer opening balance");
   }
+}
+export async function createCustomerDiscountController(
+    req: Request,
+    res: Response,
+) {
+    const paramsValidation = customerIdParamSchema.safeParse(req.params);
+
+    if (!paramsValidation.success) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid customer ID",
+        });
+    }
+
+    const bodyValidation = createDiscountSchema.safeParse(req.body);
+
+    if (!bodyValidation.success) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid discount information",
+            errors: bodyValidation.error.flatten().fieldErrors,
+        });
+    }
+
+    if (!req.authUser) {
+        return res.status(401).json({
+            success: false,
+            message: "Authentication required",
+        });
+    }
+
+    try {
+        const result = await createCustomerDiscount(
+            paramsValidation.data.id,
+            bodyValidation.data,
+            req.authUser.id,
+            req.ip || null,
+        );
+
+        return res.status(201).json({
+            success: true,
+            message: "Customer discount created successfully",
+            data: result,
+        });
+    } catch (error) {
+        return handleError(res, error, "Create customer discount");
+    }
 }

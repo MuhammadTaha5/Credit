@@ -100,3 +100,26 @@ export const updateOpeningBalanceSchema = z.object({
 
 export type UpdateOpeningBalanceInput =
     z.infer<typeof updateOpeningBalanceSchema>;
+
+
+export const createDiscountSchema = z.object({
+    amount: z.string()
+        .regex(
+            /^\d{1,10}(\.\d{1,2})?$/,
+            "Discount amount must be a valid positive decimal amount"
+        )
+        .refine(
+            (value) => Number(value) > 0,
+            "Discount amount must be greater than zero"
+        ),
+
+    adjustmentDate: dateSchema,
+
+    reason: z.string()
+        .trim()
+        .min(3, "Reason must be at least 3 characters")
+        .max(500, "Reason cannot exceed 500 characters"),
+}).strict();
+
+export type CreateDiscountInput =
+    z.infer<typeof createDiscountSchema>;

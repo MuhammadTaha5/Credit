@@ -10,6 +10,7 @@ import {
     getCustomerSummaryController,
     getCustomersController,
     updateOpeningBalanceController,
+    createCustomerDiscountController
 } from "./customers.controller";
 const router = Router();
 
@@ -35,6 +36,11 @@ router.patch(
     "/:id/opening-balance",
     authorizeRoles("superadmin"),
     updateOpeningBalanceController
+);
+router.post(
+    "/:id/discount",
+    authorizeRoles("superadmin"),
+    createCustomerDiscountController,
 );
 
 export default router;
