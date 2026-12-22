@@ -1,12 +1,12 @@
 import { createContext, useContext } from "react";
 
 export type Theme = "light" | "dark";
-export type Accent = "blue" | "emerald" | "rose";
+export type Accent = "blue" | "emerald" | "yellow";
 
 export const ACCENT_OPTIONS: { id: Accent; label: string; color: string }[] = [
   { id: "blue", label: "Blue", color: "#2563eb" },
   { id: "emerald", label: "Emerald", color: "#059669" },
-  { id: "rose", label: "Rose", color: "#e11d48" },
+  { id: "yellow", label: "Yellow", color: "#eab308" },
 ];
 
 export interface ThemeContextValue {

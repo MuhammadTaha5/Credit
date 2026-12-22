@@ -16,8 +16,10 @@ function getInitialTheme(): Theme {
 
 function getInitialAccent(): Accent {
   const saved = localStorage.getItem(ACCENT_STORAGE_KEY);
-  return saved === "blue" || saved === "emerald" || saved === "rose"
-    ? saved
+  return saved === "blue" || saved === "emerald" || saved === "yellow" || saved === "rose"
+    ? saved === "rose"
+      ? "yellow"
+      : saved
     : "blue";
 }
 
