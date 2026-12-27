@@ -66,6 +66,7 @@ function fromCents(value: bigint): string {
 
     return `${whole}.${fraction}`;
 }
+
 function toSignedCents(
     value: string | number | { toString(): string }
 ): bigint {
@@ -167,59 +168,11 @@ export async function createPayments(input: CreatePaymentsServiceInput) {
                     );
                 }
 
-                // Fetch all credit entries in FIFO order.
-                // Existing allocations are used to calculate each bill's outstanding amount.
-                const creditEntries = await tx.credit_entries.findMany({
-                    where: { customer_id: customerId },
-                    orderBy: [
-                        { entry_date: "asc" },
-                        { id: "asc" },
-                    ],
-                    include: {
-                        payment_allocations: {
-                            select: {
-                                allocated_amount: true,
-                            },
-                        },
-                    },
-                });
-
-                // Maintain outstanding amounts in memory so multiple payments
-                // in this same batch cannot allocate the same balance twice.
-                const outstandingByCreditId = new Map<number, bigint>();
-
-                for (const credit of creditEntries) {
-                    const creditAmount = toCents(credit.amount);
-
-                    const alreadyAllocated =
-                        credit.payment_allocations.reduce(
-                            (total, allocation) =>
-                                total + toCents(allocation.allocated_amount),
-                            0n
-                        );
-
-                    const outstanding = creditAmount - alreadyAllocated;
-
-                    if (outstanding < 0n) {
-                        throw new PaymentServiceError(
-                            `Credit entry ${credit.id} has allocations exceeding its amount. Please review its allocation records.`,
-                            409
-                        );
-                    }
-
-                    if (outstanding > 0n) {
-                        outstandingByCreditId.set(credit.id, outstanding);
-                    }
-                }
-
                 const batchId = randomUUID();
 
                 const createdPayments = [];
-                const allAllocations = [];
 
                 let totalPaymentCents = 0n;
-                let totalAllocatedCents = 0n;
-                let totalUnallocatedCents = 0n;
 
                 // Process payments in the exact order submitted.
                 for (let index = 0; index < data.payments.length; index++) {
@@ -238,6 +191,8 @@ export async function createPayments(input: CreatePaymentsServiceInput) {
                         );
                     }
 
+                    // Create the payment against the customer.
+                    // No bill-level payment allocation is performed.
                     const payment = await tx.payments.create({
                         data: {
                             customer_id: customerId,
@@ -252,56 +207,6 @@ export async function createPayments(input: CreatePaymentsServiceInput) {
                         },
                     });
 
-                    let remainingPayment = paymentAmount;
-                    const paymentAllocations = [];
-
-                    // FIFO: oldest outstanding credit first.
-                    for (const credit of creditEntries) {
-                        if (remainingPayment <= 0n) break;
-
-                        const outstanding =
-                            outstandingByCreditId.get(credit.id) ?? 0n;
-
-                        if (outstanding <= 0n) continue;
-
-                        const allocationAmount =
-                            remainingPayment < outstanding
-                                ? remainingPayment
-                                : outstanding;
-
-                        await tx.payment_allocations.create({
-                            data: {
-                                payment_id: payment.id,
-                                credit_entry_id: credit.id,
-                                allocated_amount: fromCents(allocationAmount),
-                            },
-                        });
-
-                        remainingPayment -= allocationAmount;
-
-                        outstandingByCreditId.set(
-                            credit.id,
-                            outstanding - allocationAmount
-                        );
-
-                        totalAllocatedCents += allocationAmount;
-
-                        const allocation = {
-                            creditEntryId: credit.id,
-                            billNo: credit.bill_no,
-                            allocatedAmount: fromCents(allocationAmount),
-                        };
-
-                        paymentAllocations.push(allocation);
-                        allAllocations.push({
-                            paymentId: payment.id,
-                            ...allocation,
-                        });
-                    }
-
-                    // Remaining amount is an advance, not a bill allocation.
-                    totalUnallocatedCents += remainingPayment;
-
                     const paymentResult = {
                         id: payment.id,
                         customerId,
@@ -311,11 +216,6 @@ export async function createPayments(input: CreatePaymentsServiceInput) {
                         description: payment.description,
                         proofImage: payment.proof_image,
                         batchId,
-                        allocations: paymentAllocations,
-                        allocatedAmount: fromCents(
-                            paymentAmount - remainingPayment
-                        ),
-                        unallocatedAmount: fromCents(remainingPayment),
                     };
 
                     createdPayments.push(paymentResult);
@@ -334,14 +234,13 @@ export async function createPayments(input: CreatePaymentsServiceInput) {
                                 mode: payment.mode,
                                 description: payment.description,
                                 batchId,
-                                allocations: paymentAllocations,
-                                unallocatedAmount: fromCents(remainingPayment),
                             }),
                             ip_address: ipAddress ?? null,
                         },
                     });
                 }
 
+                // Retrieve the updated customer-level balance.
                 const customerBalance =
                     await tx.customer_balance.findFirst({
                         where: { id: customerId },
@@ -351,15 +250,11 @@ export async function createPayments(input: CreatePaymentsServiceInput) {
                 return {
                     batchId,
                     payments: createdPayments,
-                    allocations: allAllocations,
                     summary: {
                         paymentCount: createdPayments.length,
                         totalPaymentAmount: fromCents(totalPaymentCents),
-                        totalAllocatedAmount: fromCents(totalAllocatedCents),
-                        totalUnallocatedAdvance: fromCents(
-                            totalUnallocatedCents
-                        ),
-                        customerBalance: customerBalance?.balance.toString() ?? "0.00",
+                        customerBalance:
+                            customerBalance?.balance.toString() ?? "0.00",
                     },
                 };
             },
@@ -378,6 +273,7 @@ export async function createPayments(input: CreatePaymentsServiceInput) {
         throw error;
     }
 }
+
 export class PaymentProofNotFoundError extends Error {
     constructor() {
         super("Payment proof image not found");
@@ -424,9 +320,6 @@ export async function getPaymentProofFile(
 
     return absolutePath;
 }
-
-
-
 
 type BulkPaymentPreviewInput = {
     data: BulkPaymentsInput;
@@ -493,50 +386,6 @@ export async function previewBulkPayments(
                 }
             }
 
-            // Fetch all credit entries for the selected customers in FIFO order.
-            const creditEntries = await tx.credit_entries.findMany({
-                where: {
-                    customer_id: { in: customerIds },
-                },
-                orderBy: [
-                    { customer_id: "asc" },
-                    { entry_date: "asc" },
-                    { id: "asc" },
-                ],
-                include: {
-                    payment_allocations: {
-                        select: {
-                            allocated_amount: true,
-                        },
-                    },
-                },
-            });
-
-            // Track outstanding balances independently for each customer.
-            const outstandingByCreditId = new Map<number, bigint>();
-
-            for (const credit of creditEntries) {
-                const creditAmount = toCents(credit.amount);
-
-                const alreadyAllocated =
-                    credit.payment_allocations.reduce(
-                        (total, allocation) =>
-                            total + toCents(allocation.allocated_amount),
-                        0n
-                    );
-
-                const outstanding = creditAmount - alreadyAllocated;
-
-                if (outstanding < 0n) {
-                    throw new PaymentServiceError(
-                        `Credit entry ${credit.id} has allocations exceeding its amount. Please review its allocation records.`,
-                        409
-                    );
-                }
-
-                outstandingByCreditId.set(credit.id, outstanding);
-            }
-
             // Load current balances, including opening balances.
             const customerBalances = await tx.customer_balance.findMany({
                 where: {
@@ -556,6 +405,7 @@ export async function previewBulkPayments(
             );
 
             const paymentRows = [];
+
             const customerSummaries = new Map<
                 number,
                 {
@@ -564,14 +414,10 @@ export async function previewBulkPayments(
                     phone: string;
                     paymentCount: number;
                     totalPaymentCents: bigint;
-                    totalAllocatedCents: bigint;
-                    totalAdvanceCents: bigint;
                 }
             >();
 
             let totalPaymentCents = 0n;
-            let totalAllocatedCents = 0n;
-            let totalAdvanceCents = 0n;
 
             // Process rows in submitted order.
             for (let index = 0; index < data.payments.length; index++) {
@@ -579,52 +425,8 @@ export async function previewBulkPayments(
                 const customer = customerById.get(paymentInput.customerId)!;
 
                 const paymentAmount = toCents(paymentInput.amount);
-                let remainingPayment = paymentAmount;
-
-                const paymentAllocations = [];
-
-                // Only allocate against this customer's credit entries.
-                for (const credit of creditEntries) {
-                    if (credit.customer_id !== paymentInput.customerId) {
-                        continue;
-                    }
-
-                    if (remainingPayment <= 0n) break;
-
-                    const outstanding =
-                        outstandingByCreditId.get(credit.id) ?? 0n;
-
-                    if (outstanding <= 0n) continue;
-
-                    const allocationAmount =
-                        remainingPayment < outstanding
-                            ? remainingPayment
-                            : outstanding;
-
-                    remainingPayment -= allocationAmount;
-
-                    outstandingByCreditId.set(
-                        credit.id,
-                        outstanding - allocationAmount
-                    );
-
-                    paymentAllocations.push({
-                        creditEntryId: credit.id,
-                        billNo: credit.bill_no,
-                        entryDate: credit.entry_date,
-                        outstandingBeforeAllocation: fromCents(outstanding),
-                        allocatedAmount: fromCents(allocationAmount),
-                        outstandingAfterAllocation: fromCents(
-                            outstanding - allocationAmount
-                        ),
-                    });
-                }
-
-                const allocatedAmount = paymentAmount - remainingPayment;
 
                 totalPaymentCents += paymentAmount;
-                totalAllocatedCents += allocatedAmount;
-                totalAdvanceCents += remainingPayment;
 
                 let customerSummary = customerSummaries.get(customer.id);
 
@@ -635,8 +437,6 @@ export async function previewBulkPayments(
                         phone: customer.phone,
                         paymentCount: 0,
                         totalPaymentCents: 0n,
-                        totalAllocatedCents: 0n,
-                        totalAdvanceCents: 0n,
                     };
 
                     customerSummaries.set(customer.id, customerSummary);
@@ -644,8 +444,6 @@ export async function previewBulkPayments(
 
                 customerSummary.paymentCount++;
                 customerSummary.totalPaymentCents += paymentAmount;
-                customerSummary.totalAllocatedCents += allocatedAmount;
-                customerSummary.totalAdvanceCents += remainingPayment;
 
                 paymentRows.push({
                     rowIndex: index,
@@ -657,9 +455,6 @@ export async function previewBulkPayments(
                     mode: paymentInput.mode,
                     description: paymentInput.description || null,
                     hasProof: Boolean(paymentInput.proofField),
-                    allocations: paymentAllocations,
-                    allocatedAmount: fromCents(allocatedAmount),
-                    unallocatedAdvance: fromCents(remainingPayment),
                 });
             }
 
@@ -679,12 +474,6 @@ export async function previewBulkPayments(
                         totalPaymentAmount: fromCents(
                             summary.totalPaymentCents
                         ),
-                        totalAllocatedAmount: fromCents(
-                            summary.totalAllocatedCents
-                        ),
-                        totalUnallocatedAdvance: fromCents(
-                            summary.totalAdvanceCents
-                        ),
                         currentBalance: fromCents(currentBalance),
                         projectedBalance: fromCents(projectedBalance),
                     };
@@ -698,8 +487,6 @@ export async function previewBulkPayments(
                     customerCount: customerResults.length,
                     paymentCount: paymentRows.length,
                     totalPaymentAmount: fromCents(totalPaymentCents),
-                    totalAllocatedAmount: fromCents(totalAllocatedCents),
-                    totalUnallocatedAdvance: fromCents(totalAdvanceCents),
                 },
             };
         },
@@ -708,6 +495,7 @@ export async function previewBulkPayments(
         }
     );
 }
+
 type ConfirmBulkPaymentsInput = {
     data: BulkPaymentsInput;
     userId: number;
@@ -812,75 +600,9 @@ export async function confirmBulkPayments(
                     }
                 }
 
-                // Fetch all credit entries in FIFO order.
-                const creditEntries = await tx.credit_entries.findMany({
-                    where: {
-                        customer_id: { in: customerIds },
-                    },
-                    orderBy: [
-                        { customer_id: "asc" },
-                        { entry_date: "asc" },
-                        { id: "asc" },
-                    ],
-                    include: {
-                        payment_allocations: {
-                            select: {
-                                allocated_amount: true,
-                            },
-                        },
-                    },
-                });
-
-                // Calculate each credit entry's remaining outstanding amount.
-                const outstandingByCreditId = new Map<number, bigint>();
-
-                for (const credit of creditEntries) {
-                    const creditAmount = toCents(credit.amount);
-
-                    const alreadyAllocated =
-                        credit.payment_allocations.reduce(
-                            (total, allocation) =>
-                                total + toCents(allocation.allocated_amount),
-                            0n
-                        );
-
-                    const outstanding = creditAmount - alreadyAllocated;
-
-                    if (outstanding < 0n) {
-                        throw new PaymentServiceError(
-                            `Credit entry ${credit.id} has allocations exceeding its amount. Please review its allocation records.`,
-                            409
-                        );
-                    }
-
-                    outstandingByCreditId.set(
-                        credit.id,
-                        outstanding
-                    );
-                }
-
-                // Group credit entries by customer for independent FIFO allocation.
-                const creditsByCustomerId = new Map<
-                    number,
-                    typeof creditEntries
-                >();
-
-                for (const credit of creditEntries) {
-                    const customerCredits =
-                        creditsByCustomerId.get(credit.customer_id) ?? [];
-
-                    customerCredits.push(credit);
-
-                    creditsByCustomerId.set(
-                        credit.customer_id,
-                        customerCredits
-                    );
-                }
-
                 const batchId = randomUUID();
 
                 const createdPayments = [];
-                const allAllocations = [];
 
                 const customerSummaries = new Map<
                     number,
@@ -890,14 +612,10 @@ export async function confirmBulkPayments(
                         phone: string;
                         paymentCount: number;
                         totalPaymentCents: bigint;
-                        totalAllocatedCents: bigint;
-                        totalAdvanceCents: bigint;
                     }
                 >();
 
                 let totalPaymentCents = 0n;
-                let totalAllocatedCents = 0n;
-                let totalAdvanceCents = 0n;
 
                 // Process payments in their submitted order.
                 for (let index = 0; index < data.payments.length; index++) {
@@ -922,7 +640,8 @@ export async function confirmBulkPayments(
                         );
                     }
 
-                    // Create the payment using this row's customer and date.
+                    // Create the payment against this row's customer.
+                    // No bill-level payment allocation is performed.
                     const payment = await tx.payments.create({
                         data: {
                             customer_id: paymentInput.customerId,
@@ -938,68 +657,6 @@ export async function confirmBulkPayments(
                         },
                     });
 
-                    let remainingPayment = paymentAmount;
-
-                    const paymentAllocations = [];
-
-                    const customerCredits =
-                        creditsByCustomerId.get(
-                            paymentInput.customerId
-                        ) ?? [];
-
-                    // FIFO allocation, restricted to this customer's credits.
-                    for (const credit of customerCredits) {
-                        if (remainingPayment <= 0n) break;
-
-                        const outstanding =
-                            outstandingByCreditId.get(credit.id) ?? 0n;
-
-                        if (outstanding <= 0n) continue;
-
-                        const allocationAmount =
-                            remainingPayment < outstanding
-                                ? remainingPayment
-                                : outstanding;
-
-                        await tx.payment_allocations.create({
-                            data: {
-                                payment_id: payment.id,
-                                credit_entry_id: credit.id,
-                                allocated_amount: fromCents(
-                                    allocationAmount
-                                ),
-                            },
-                        });
-
-                        remainingPayment -= allocationAmount;
-
-                        outstandingByCreditId.set(
-                            credit.id,
-                            outstanding - allocationAmount
-                        );
-
-                        totalAllocatedCents += allocationAmount;
-
-                        const allocation = {
-                            creditEntryId: credit.id,
-                            billNo: credit.bill_no,
-                            allocatedAmount: fromCents(
-                                allocationAmount
-                            ),
-                        };
-
-                        paymentAllocations.push(allocation);
-
-                        allAllocations.push({
-                            paymentId: payment.id,
-                            customerId: paymentInput.customerId,
-                            ...allocation,
-                        });
-                    }
-
-                    // Any remaining amount is an unallocated customer advance.
-                    totalAdvanceCents += remainingPayment;
-
                     const paymentResult = {
                         id: payment.id,
                         rowIndex: index,
@@ -1009,17 +666,10 @@ export async function confirmBulkPayments(
                         payDate: paymentInput.payDate,
                         amount: payment.amount.toString(),
                         mode: payment.mode,
-                        description: payment.description || null,
+                        description: paymentInput.description || null,
                         proofImage: payment.proof_image,
                         hasProof: Boolean(payment.proof_image),
                         batchId,
-                        allocations: paymentAllocations,
-                        allocatedAmount: fromCents(
-                            paymentAmount - remainingPayment
-                        ),
-                        unallocatedAdvance: fromCents(
-                            remainingPayment
-                        ),
                     };
 
                     createdPayments.push(paymentResult);
@@ -1036,8 +686,6 @@ export async function confirmBulkPayments(
                             phone: customer.phone,
                             paymentCount: 0,
                             totalPaymentCents: 0n,
-                            totalAllocatedCents: 0n,
-                            totalAdvanceCents: 0n,
                         };
 
                         customerSummaries.set(
@@ -1048,9 +696,6 @@ export async function confirmBulkPayments(
 
                     customerSummary.paymentCount++;
                     customerSummary.totalPaymentCents += paymentAmount;
-                    customerSummary.totalAllocatedCents +=
-                        paymentAmount - remainingPayment;
-                    customerSummary.totalAdvanceCents += remainingPayment;
 
                     // Keep audit history inside the same transaction.
                     await tx.audit_logs.create({
@@ -1064,12 +709,8 @@ export async function confirmBulkPayments(
                                 payDate: paymentInput.payDate,
                                 amount: payment.amount.toString(),
                                 mode: payment.mode,
-                                description: payment.description,
+                                description: paymentInput.description,
                                 batchId,
-                                allocations: paymentAllocations,
-                                unallocatedAmount: fromCents(
-                                    remainingPayment
-                                ),
                             }),
                             ip_address: ipAddress ?? null,
                         },
@@ -1105,12 +746,6 @@ export async function confirmBulkPayments(
                     totalPaymentAmount: fromCents(
                         summary.totalPaymentCents
                     ),
-                    totalAllocatedAmount: fromCents(
-                        summary.totalAllocatedCents
-                    ),
-                    totalUnallocatedAdvance: fromCents(
-                        summary.totalAdvanceCents
-                    ),
                     customerBalance:
                         balanceByCustomerId.get(summary.customerId) ??
                         "0.00",
@@ -1119,19 +754,12 @@ export async function confirmBulkPayments(
                 return {
                     batchId,
                     payments: createdPayments,
-                    allocations: allAllocations,
                     customers: customerResults,
                     summary: {
                         customerCount: customerResults.length,
                         paymentCount: createdPayments.length,
                         totalPaymentAmount: fromCents(
                             totalPaymentCents
-                        ),
-                        totalAllocatedAmount: fromCents(
-                            totalAllocatedCents
-                        ),
-                        totalUnallocatedAdvance: fromCents(
-                            totalAdvanceCents
                         ),
                     },
                 };

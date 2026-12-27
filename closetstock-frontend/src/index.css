@@ -40,10 +40,10 @@
   --accent-soft: #ecfdf5;
 }
 
-:root[data-accent="rose"] {
-  --accent: #e11d48;
-  --accent-hover: #be123c;
-  --accent-soft: #fff1f2;
+:root[data-accent="yellow"] {
+  --accent: #F5C204;
+  --accent-hover: #DDAF00;
+  --accent-soft: #FFF8D6;
 }
 
 :root[data-theme="dark"][data-accent="blue"] {
@@ -54,8 +54,37 @@
   --accent-soft: #064e3b;
 }
 
-:root[data-theme="dark"][data-accent="rose"] {
-  --accent-soft: #881337;
+:root[data-theme="dark"][data-accent="yellow"] {
+  --accent: #F5C204;
+  --accent-hover: #FFD633;
+  --accent-soft: #453708;
+}
+
+:root[data-accent="yellow"] .credit-report-apply-button,
+:root[data-accent="yellow"] .bad-debts-filter-controls button,
+:root[data-accent="yellow"] .dashboard-primary-action,
+:root[data-accent="yellow"] .dashboard-action-link--primary,
+:root[data-accent="yellow"] .bulk-entry-button--primary,
+:root[data-accent="yellow"] .customers-search-btn {
+  color: #292000;
+}
+
+:root[data-accent="yellow"] .reports-tabs button.active {
+  color: #8A6900;
+  border-color: #F5C204;
+}
+
+:root[data-accent="yellow"] .reports-page-eyebrow {
+  color: #A17A00;
+}
+
+:root[data-theme="dark"][data-accent="yellow"] .reports-tabs button.active {
+  color: #F5C204;
+  border-color: #453708;
+}
+
+:root[data-theme="dark"][data-accent="yellow"] .reports-page-eyebrow {
+  color: #F5C204;
 }
 
 * {

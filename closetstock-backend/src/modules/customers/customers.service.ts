@@ -3,7 +3,9 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import type {
     CreateCustomerInput,
+    CreateDiscountInput,
     GetCustomersQuery,
+    UpdateOpeningBalanceInput,
 } from "./customers.validation";
 
 export class CustomerServiceError extends Error {
@@ -236,4 +238,250 @@ export async function createCustomer(input: CreateCustomerInput) {
 
         throw error;
     }
+}
+// PATCH /customers/:id/opening-balance
+export async function updateCustomerOpeningBalance(
+    customerId: number,
+    input: UpdateOpeningBalanceInput,
+    userId: number,
+    ipAddress: string | null
+) {
+    try {
+        return await prisma.$transaction(async (tx) => {
+            // 1. Retrieve the existing customer.
+            const existing = await tx.customers.findUnique({
+                where: { id: customerId },
+                select: {
+                    id: true,
+                    opening_balance: true,
+                    opening_date: true,
+                },
+            });
+
+            if (!existing) {
+                throw new CustomerServiceError(
+                    "CUSTOMER_NOT_FOUND",
+                    "Customer not found",
+                    404
+                );
+            }
+
+            const nextOpeningDate =
+                input.openingDate !== undefined
+                    ? input.openingDate === null
+                        ? null
+                        : new Date(
+                            `${input.openingDate}T00:00:00.000Z`
+                        )
+                    : existing.opening_date;
+
+            const oldValues = {
+                openingBalance: existing.opening_balance.toFixed(2),
+                openingDate: existing.opening_date
+                    ? existing.opening_date.toISOString().slice(0, 10)
+                    : null,
+            };
+
+            const newValues = {
+                openingBalance: new Prisma.Decimal(
+                    input.openingBalance
+                ).toFixed(2),
+                openingDate: nextOpeningDate
+                    ? nextOpeningDate.toISOString().slice(0, 10)
+                    : null,
+            };
+
+            // 2. Update the opening balance and date.
+            await tx.customers.update({
+                where: { id: customerId },
+                data: {
+                    opening_balance: new Prisma.Decimal(
+                        input.openingBalance
+                    ),
+                    opening_date: nextOpeningDate,
+                },
+            });
+
+            // 3. Record the change in audit logs.
+            await tx.audit_logs.create({
+                data: {
+                    user_id: userId,
+                    customer_id: customerId,
+                    entity_type: "customer",
+                    entity_id: customerId,
+                    action: "opening_balance_changed",
+                    old_values: JSON.stringify(oldValues),
+                    new_values: JSON.stringify(newValues),
+                    reason: input.reason,
+                    ip_address: ipAddress,
+                },
+            });
+
+            // 4. Read the recalculated balance from the SQL view.
+            const balanceRecord =
+                await tx.customer_balance.findFirst({
+                    where: { id: customerId },
+                    select: {
+                        balance: true,
+                    },
+                });
+
+            if (!balanceRecord) {
+                throw new Error(
+                    "Updated customer balance could not be retrieved"
+                );
+            }
+
+            const balance = new Prisma.Decimal(
+                balanceRecord.balance
+            );
+
+            return {
+                customerId,
+                openingBalance: newValues.openingBalance,
+                openingDate: newValues.openingDate,
+                balance: balance.toFixed(2),
+                balanceType: getBalanceType(balance),
+            };
+        });
+    } catch (error) {
+        throw error;
+    }
+}
+// POST /customers/:id/discount
+export async function createCustomerDiscount(
+    customerId: number,
+    input: CreateDiscountInput,
+    userId: number,
+    ipAddress: string | null,
+) {
+    return prisma.$transaction(async (tx) => {
+        // 1. Lock the customer row to prevent concurrent over-discounting.
+        const lockedCustomers = await tx.$queryRaw<{ id: number }[]>`
+            SELECT id
+            FROM customers
+            WHERE id = ${customerId}
+            FOR UPDATE
+        `;
+
+        if (lockedCustomers.length === 0) {
+            throw new CustomerServiceError(
+                "CUSTOMER_NOT_FOUND",
+                "Customer not found",
+                404,
+            );
+        }
+
+        // 2. Read the current balance after acquiring the lock.
+        const customerBalance = await tx.customer_balance.findFirst({
+            where: { id: customerId },
+            select: {
+                id: true,
+                name: true,
+                balance: true,
+            },
+        });
+
+        if (!customerBalance) {
+            throw new Error(
+                "Customer balance could not be retrieved",
+            );
+        }
+
+        const currentBalance = new Prisma.Decimal(
+            customerBalance.balance,
+        );
+
+        const discountAmount = new Prisma.Decimal(input.amount);
+
+        if (currentBalance.lessThanOrEqualTo(0)) {
+            throw new CustomerServiceError(
+                "NO_OUTSTANDING_BALANCE",
+                "This customer has no outstanding balance to discount",
+                400,
+            );
+        }
+
+        if (discountAmount.greaterThan(currentBalance)) {
+            throw new CustomerServiceError(
+                "DISCOUNT_EXCEEDS_BALANCE",
+                "Discount cannot exceed the customer's outstanding balance",
+                400,
+            );
+        }
+
+        // 3. Create the discount transaction.
+        const adjustment = await tx.balance_adjustments.create({
+            data: {
+                customer_id: customerId,
+                amount: discountAmount,
+                adjustment_date: new Date(
+                    `${input.adjustmentDate}T00:00:00.000Z`,
+                ),
+                reason: input.reason,
+                created_by: userId,
+            },
+        });
+
+        // 4. Record the operation in audit logs.
+        await tx.audit_logs.create({
+            data: {
+                user_id: userId,
+                customer_id: customerId,
+                entity_type: "balance_adjustment",
+                entity_id: adjustment.id,
+                action: "created",
+                old_values: JSON.stringify({
+                    balance: currentBalance.toFixed(2),
+                }),
+                new_values: JSON.stringify({
+                    amount: discountAmount.toFixed(2),
+                    adjustmentDate: input.adjustmentDate,
+                    reason: input.reason,
+                    balance: currentBalance
+                        .minus(discountAmount)
+                        .toFixed(2),
+                }),
+                reason: input.reason,
+                ip_address: ipAddress,
+            },
+        });
+
+        // 5. Read the updated balance from the SQL view.
+        const updatedCustomer = await tx.customer_balance.findFirst({
+            where: { id: customerId },
+            select: {
+                id: true,
+                name: true,
+                balance: true,
+            },
+        });
+
+        if (!updatedCustomer) {
+            throw new Error(
+                "Updated customer balance could not be retrieved",
+            );
+        }
+
+        const updatedBalance = new Prisma.Decimal(
+            updatedCustomer.balance,
+        );
+
+        return {
+            adjustment: {
+                id: adjustment.id,
+                customerId: adjustment.customer_id,
+                amount: formatMoney(adjustment.amount),
+                adjustmentDate: input.adjustmentDate,
+                reason: adjustment.reason,
+                createdAt: adjustment.created_at,
+            },
+            customer: {
+                id: updatedCustomer.id,
+                name: updatedCustomer.name,
+                balance: updatedBalance.toFixed(2),
+                balanceType: getBalanceType(updatedBalance),
+            },
+        };
+    });
 }

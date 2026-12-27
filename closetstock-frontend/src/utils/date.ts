@@ -6,6 +6,20 @@ export function getTodayDateString(): string {
   return `${year}-${month}-${day}`;
 }
 
+export function getMostRecentSaturdayDateString(): string {
+  const now = new Date();
+  const daysSinceSaturday = (now.getDay() + 1) % 7;
+  const saturday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - daysSinceSaturday
+  );
+  const year = saturday.getFullYear();
+  const month = String(saturday.getMonth() + 1).padStart(2, "0");
+  const day = String(saturday.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export function addDaysToDateString(dateStr: string, days: number): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
     return "";

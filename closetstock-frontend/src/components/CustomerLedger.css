@@ -74,6 +74,32 @@
   cursor: not-allowed;
 }
 
+.ledger-filter-print-btn {
+  display: inline-flex;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--page-bg);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.ledger-filter-print-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ledger-filter-print-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 .ledger-clear-btn {
   height: 36px;
   padding: 0 12px;
@@ -187,6 +213,11 @@
   color: #15803d;
 }
 
+.ledger-type-badge--discount {
+  background: #d1fae5;
+  color: #047857;
+}
+
 :root[data-theme="dark"] .ledger-type-badge--opening {
   background: rgba(99, 102, 241, 0.22);
   color: #a5b4fc;
@@ -199,6 +230,11 @@
 
 :root[data-theme="dark"] .ledger-type-badge--payment {
   background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+:root[data-theme="dark"] .ledger-type-badge--discount {
+  background: rgba(5, 150, 105, 0.22);
   color: #6ee7b7;
 }
 
@@ -224,49 +260,6 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.ledger-status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.35px;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.ledger-status-badge--paid {
-  background: #dcfce7;
-  color: #15803d;
-}
-
-.ledger-status-badge--partial {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.ledger-status-badge--unpaid {
-  background: #fee2e2;
-  color: #b91c1c;
-}
-
-:root[data-theme="dark"] .ledger-status-badge--paid {
-  background: rgba(16, 185, 129, 0.2);
-  color: #6ee7b7;
-}
-
-:root[data-theme="dark"] .ledger-status-badge--partial {
-  background: rgba(245, 158, 11, 0.2);
-  color: #fcd34d;
-}
-
-:root[data-theme="dark"] .ledger-status-badge--unpaid {
-  background: rgba(239, 68, 68, 0.2);
-  color: #fca5a5;
 }
 
 .ledger-proof-btn {

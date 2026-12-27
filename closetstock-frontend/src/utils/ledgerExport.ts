@@ -1,11 +1,12 @@
 import type { CustomerDetail } from "../types/customers";
-import type { CustomerLedgerData } from "../types/ledger";
+import type { CustomerLedgerData, LedgerFilterState } from "../types/ledger";
 import { amountToEnglishWords, formatRs } from "./amountInWords";
 
 interface LedgerExportParams {
   customer: CustomerDetail;
   ledger: CustomerLedgerData;
   preparedBy: string;
+  filters?: LedgerFilterState;
 }
 
 function getSafeFileName(name: string, ext: "csv" | "xls"): string {
@@ -97,7 +98,6 @@ export function exportCustomerLedgerCsv({
       "Credit (Rs)",
       "Balance (Rs)",
       "Due Date",
-      "Status",
     ],
     ...ledger.transactions.map((tx) => [
       tx.date,
@@ -109,7 +109,6 @@ export function exportCustomerLedgerCsv({
       Number(tx.credit) > 0 ? tx.credit : "",
       tx.balance,
       tx.dueDate || "",
-      tx.status || "—",
     ]),
     [],
     [
@@ -161,14 +160,6 @@ export function exportCustomerLedgerExcel({
   const rowsHtml = ledger.transactions
     .map((tx, index) => {
       const isOpening = tx.type === "opening";
-      const statusClass =
-        tx.status === "Paid"
-          ? "age-paid"
-          : tx.status === "Partially Paid"
-            ? "age-due"
-            : tx.status === "Unpaid"
-              ? "age-overdue"
-              : "";
 
       return `
         <tr class="${isOpening ? "opening" : ""}">
@@ -182,7 +173,6 @@ export function exportCustomerLedgerExcel({
           <td class="num">${Number(tx.credit) > 0 ? escapeHtml(formatRs(tx.credit)) : ""}</td>
           <td class="num"><b>${escapeHtml(formatRs(tx.balance))}${Number(tx.balance) < 0 ? " (Adv.)" : ""}</b></td>
           <td>${escapeHtml(formatDueDate(tx.dueDate))}</td>
-          <td class="${statusClass}">${escapeHtml(tx.status || "—")}</td>
         </tr>`;
     })
     .join("");
@@ -209,9 +199,6 @@ export function exportCustomerLedgerExcel({
   .bal { font-size: 14pt; font-weight: bold; }
   .bal.dr { color: #b3261e; }
   .bal.cr { color: #1e7a34; }
-  .age-paid { background: #e7f6ea; color: #1e7a34; font-weight: bold; }
-  .age-due { background: #fff8e1; color: #8a5a00; font-weight: bold; }
-  .age-overdue { background: #fdecea; color: #b3261e; font-weight: bold; }
   .words-box { background: #f8f9fc; border: 1px solid #e8eaee; padding: 12px 16px; margin-top: 14px; }
   .words-label { font-size: 9pt; color: #888; text-transform: uppercase; letter-spacing: .5px; font-weight: bold; }
   .words-value { font-size: 12pt; font-weight: bold; margin-top: 4px; color: #222; }
@@ -266,7 +253,6 @@ export function exportCustomerLedgerExcel({
         <th class="num" style="width:95px">Credit</th>
         <th class="num" style="width:105px">Balance</th>
         <th style="width:90px">Due Date</th>
-        <th style="width:100px">Status</th>
       </tr>
     </thead>
     <tbody>
@@ -276,7 +262,7 @@ export function exportCustomerLedgerExcel({
       <tr>
         <td colspan="8" class="num">CLOSING BALANCE</td>
         <td class="num">${escapeHtml(formatRs(ledger.summary.closingBalance))}${closingBalance < 0 ? " (Adv.)" : ""}</td>
-        <td colspan="2"></td>
+        <td></td>
       </tr>
     </tfoot>
   </table>
@@ -316,6 +302,7 @@ export function printCustomerLedger({
   customer,
   ledger,
   preparedBy,
+  filters,
 }: LedgerExportParams) {
   const printWindow = window.open("", "_blank", "width=960,height=800");
   if (!printWindow) {
@@ -325,9 +312,36 @@ export function printCustomerLedger({
 
   const logoUrl = `${window.location.origin}/logo.png`;
   const closingBalance = Number(ledger.summary.closingBalance);
-  const openingBal = Number(customer.openingBalance);
   const totalDebit = Number(ledger.summary.totalDebit);
   const totalCredit = Number(ledger.summary.totalCredit);
+  const openingBal = filters?.from
+    ? closingBalance - totalDebit + totalCredit
+    : Number(customer.openingBalance);
+  const closingSummaryCard = `
+    <div class="sum-item closing">
+      <div class="sum-label">Closing Balance</div>
+      <div class="sum-value ${closingBalance > 0 ? "dr" : closingBalance < 0 ? "cr" : ""}">
+        <span class="curr">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(closingBalance)))}${closingBalance < 0 ? " CR" : ""}
+      </div>
+    </div>`;
+  const summaryHtml = `
+    <div class="summary-grid${filters ? " summary-grid--closing-only" : ""}">
+      ${filters
+        ? ""
+        : `<div class="sum-item">
+            <div class="sum-label">Opening Balance</div>
+            <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(openingBal)))}${openingBal < 0 ? " CR" : ""}</div>
+          </div>
+          <div class="sum-item">
+            <div class="sum-label">Total Debit (Bills)</div>
+            <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(totalDebit))}</div>
+          </div>
+          <div class="sum-item">
+            <div class="sum-label">Total Credit (Payments + Discounts)</div>
+            <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(totalCredit))}</div>
+          </div>`}
+      ${closingSummaryCard}
+    </div>`;
 
   const closingWordsBase =
     amountToEnglishWords(ledger.summary.closingBalance) || "Zero rupees";
@@ -358,7 +372,13 @@ export function printCustomerLedger({
           <td class="center">${isOpening ? 0 : index + 1}</td>
           <td class="date">${escapeHtml(formatDueDate(tx.date))}</td>
           <td><span class="type-tag ${tx.type}">${escapeHtml(
-              isOpening ? "Opening Balance" : isCredit ? "Credit" : "Payment"
+              isOpening
+                ? "Opening Balance"
+                : isCredit
+                  ? "Credit"
+                  : tx.type === "discount"
+                    ? "Discount"
+                    : "Payment"
             )}</span></td>
           <td>${escapeHtml(tx.billNo || "—")}</td>
           <td class="num amount-debit">${debitNum > 0 ? escapeHtml(formatPrintPkr(debitNum)) : ""}</td>
@@ -422,6 +442,7 @@ body {
   display: grid; grid-template-columns: repeat(4, 1fr);
   border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); margin-bottom: 22px;
 }
+.summary-grid--closing-only { grid-template-columns: 1fr; }
 .sum-item { padding: 14px 16px; border-right: 1px solid var(--line); }
 .sum-item:last-child { border-right: 0; }
 .sum-label { font-size: 9.5px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 7px; }
@@ -502,32 +523,14 @@ table.ledger tfoot td.num { text-align: right; font-variant-numeric: tabular-num
       </div>
       <div>
         <div class="info-label">Statement Details</div>
-        <div class="kv"><span class="k">From</span><span class="v">Inception</span></div>
-        <div class="kv"><span class="k">To</span><span class="v">${escapeHtml(issuedDate)}</span></div>
+        <div class="kv"><span class="k">From</span><span class="v">${escapeHtml(filters?.from ? formatDueDate(filters.from) : "Inception")}</span></div>
+        <div class="kv"><span class="k">To</span><span class="v">${escapeHtml(filters?.to ? formatDueDate(filters.to) : issuedDate)}</span></div>
+        ${filters?.type && filters.type !== "all" ? `<div class="kv"><span class="k">Type</span><span class="v">${escapeHtml(filters.type[0].toUpperCase() + filters.type.slice(1))}</span></div>` : ""}
         <div class="kv"><span class="k">Prepared By</span><span class="v">${escapeHtml(preparedBy)}</span></div>
       </div>
     </div>
 
-    <div class="summary-grid">
-      <div class="sum-item">
-        <div class="sum-label">Opening Balance</div>
-        <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(openingBal)))}${openingBal < 0 ? " CR" : ""}</div>
-      </div>
-      <div class="sum-item">
-        <div class="sum-label">Total Debit (Bills)</div>
-        <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(totalDebit))}</div>
-      </div>
-      <div class="sum-item">
-        <div class="sum-label">Total Credit (Payments)</div>
-        <div class="sum-value"><span class="curr">Rs</span>${escapeHtml(formatPrintPkr(totalCredit))}</div>
-      </div>
-      <div class="sum-item closing">
-        <div class="sum-label">Closing Balance</div>
-        <div class="sum-value ${closingBalance > 0 ? "dr" : closingBalance < 0 ? "cr" : ""}">
-          <span class="curr">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(closingBalance)))}${closingBalance < 0 ? " CR" : ""}
-        </div>
-      </div>
-    </div>
+    ${summaryHtml}
 
     <table class="ledger">
       <thead>
@@ -545,8 +548,8 @@ table.ledger tfoot td.num { text-align: right; font-variant-numeric: tabular-num
       <tfoot>
         <tr>
           <td colspan="4" style="text-align:right;padding-right:16px">Closing Balance</td>
-          <td class="num">${totalDebit > 0 ? escapeHtml(formatPrintPkr(totalDebit)) : ""}</td>
-          <td class="num">${totalCredit > 0 ? escapeHtml(formatPrintPkr(totalCredit)) : ""}</td>
+          <td class="num">${!filters && totalDebit > 0 ? escapeHtml(formatPrintPkr(totalDebit)) : ""}</td>
+          <td class="num">${!filters && totalCredit > 0 ? escapeHtml(formatPrintPkr(totalCredit)) : ""}</td>
           <td class="num"><span style="font-size:10px;color:#64748b;margin-right:4px">Rs</span>${escapeHtml(formatPrintPkr(Math.abs(closingBalance)))}${closingBalance < 0 ? " CR" : ""}</td>
         </tr>
       </tfoot>

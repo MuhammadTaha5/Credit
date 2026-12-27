@@ -8,6 +8,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
+    "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:pull": "prisma db pull",
     "prisma:studio": "prisma studio"
@@ -20,10 +21,11 @@
     "dotenv": "^16.4.7",
     "exceljs": "^4.4.0",
     "express": "^4.21.2",
-    "file-type": "^22.3.0",
+    "file-type": "^20.5.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
+    "prisma": "^6.19.0",
     "zod": "^3.24.2"
   },
   "devDependencies": {
@@ -33,7 +35,6 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^2.3.0",
     "@types/node": "^22.13.4",
-    "prisma": "^6.19.0",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3"
   }

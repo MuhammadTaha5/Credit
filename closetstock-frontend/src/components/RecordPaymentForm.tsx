@@ -350,25 +350,6 @@ export function RecordPaymentForm({
               {lastResult.summary.paymentCount === 1 ? "payment" : "payments"}{" "}
               saved ({formatRs(lastResult.summary.totalPaymentAmount)}).
             </strong>
-            <span>
-              Allocated to bills: {formatRs(lastResult.summary.totalAllocatedAmount)}
-              {Number(lastResult.summary.totalUnallocatedAdvance) > 0
-                ? ` · Unallocated advance: ${formatRs(
-                    lastResult.summary.totalUnallocatedAdvance
-                  )}`
-                : ""}
-            </span>
-            {lastResult.payments.some((p) => p.allocations.length > 0) && (
-              <ul className="payment-allocation-list">
-                {lastResult.payments.flatMap((payment) =>
-                  payment.allocations.map((alloc) => (
-                    <li key={`${payment.id}-${alloc.creditEntryId}`}>
-                      Bill #{alloc.billNo}: {formatRs(alloc.allocatedAmount)}
-                    </li>
-                  ))
-                )}
-              </ul>
-            )}
           </div>
         )}
 

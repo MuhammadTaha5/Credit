@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type DashboardTrendPoint,
 } from "../../api/dashboard";
@@ -54,14 +54,16 @@ export function DashboardTrendChart({
   const [showCredits, setShowCredits] = useState(true);
   const [showPayments, setShowPayments] = useState(true);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [availableWidth, setAvailableWidth] = useState(0);
+  const chartContainerRef = useRef<HTMLDivElement>(null);
   const isDaily = grouping === "daily";
   const categoryWidth = isDaily
     ? points.length > 7 ? 38 : 86
     : 76;
-  const width = Math.max(820, 104 + points.length * categoryWidth);
+  const width = availableWidth || Math.max(820, 104 + points.length * categoryWidth);
   const height = 360;
-  const left = 92;
-  const right = 22;
+  const left = width < 420 ? 68 : 92;
+  const right = width < 420 ? 12 : 22;
   const top = 22;
   const bottom = 48;
   const plotWidth = width - left - right;
@@ -112,6 +114,17 @@ export function DashboardTrendChart({
   const pointAccessibleLabel = (point: DashboardTrendPoint) =>
     `${formatTooltipDate(point.date, grouping)}. Credit given ${formatAmount(point.credits)}. Payments received ${formatAmount(point.payments)}.`;
 
+  useEffect(() => {
+    const container = chartContainerRef.current;
+    if (!container) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      setAvailableWidth(Math.floor(entry.contentRect.width));
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
   const renderChart = () => {
     if (points.length === 0) {
       return <p className="dashboard-empty-message">No trend data is available for this period.</p>;
@@ -122,7 +135,7 @@ export function DashboardTrendChart({
 
     return (
       <div className="dashboard-trend-chart-viewport">
-        <div className="dashboard-trend-chart-canvas" style={{ minWidth: `${width}px` }}>
+        <div className="dashboard-trend-chart-canvas">
           <svg
             viewBox={`0 0 ${width} ${height}`}
             role="group"
@@ -301,7 +314,7 @@ export function DashboardTrendChart({
   };
 
   return (
-    <div className="dashboard-trend-chart">
+    <div className="dashboard-trend-chart" ref={chartContainerRef}>
       <div className="dashboard-trend-totals" aria-label="Selected period totals">
         <div className={showCredits ? "" : "is-hidden"}>
           <span>Credit given</span>

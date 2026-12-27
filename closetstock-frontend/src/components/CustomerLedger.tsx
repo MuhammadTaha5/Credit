@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import {
-  Check,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   Paperclip,
+  Printer,
   X,
 } from "lucide-react";
 import { getApiErrorMessage } from "../api/client";
@@ -13,8 +13,8 @@ import {
   getCustomerLedgerRequest,
 } from "../api/ledger";
 import type {
-  CreditPaymentStatus,
   LedgerPagination,
+  LedgerFilterState,
   LedgerSummary,
   LedgerTransaction,
   LedgerTypeFilter,
@@ -25,6 +25,10 @@ import "./CustomerLedger.css";
 interface CustomerLedgerProps {
   customerId: number;
   refreshSignal: number;
+  onFiltersChange: (filters: LedgerFilterState) => void;
+  onPrintFiltered: () => void;
+  isExporting: boolean;
+  isPrintingFiltered: boolean;
 }
 
 const DEFAULT_PAGINATION: LedgerPagination = {
@@ -47,12 +51,6 @@ function formatShortDate(value: string | null): string {
   });
 }
 
-function getStatusClass(status: CreditPaymentStatus): string {
-  if (status === "Paid") return "paid";
-  if (status === "Partially Paid") return "partial";
-  return "unpaid";
-}
-
 function formatLedgerBalance(value: string): string {
   const num = Number(value);
   if (num < 0) {
@@ -64,6 +62,10 @@ function formatLedgerBalance(value: string): string {
 export function CustomerLedger({
   customerId,
   refreshSignal,
+  onFiltersChange,
+  onPrintFiltered,
+  isExporting,
+  isPrintingFiltered,
 }: CustomerLedgerProps) {
   const [fromInput, setFromInput] = useState("");
   const [toInput, setToInput] = useState("");
@@ -192,6 +194,7 @@ export function CustomerLedger({
     setAppliedFrom(fromInput);
     setAppliedTo(toInput);
     setPage(1);
+    onFiltersChange({ from: fromInput, to: toInput, type: typeFilter });
   };
 
   const handleClearFilters = () => {
@@ -203,6 +206,7 @@ export function CustomerLedger({
     setAppliedTo("");
     setTypeFilter("all");
     setPage(1);
+    onFiltersChange({ from: "", to: "", type: "all" });
   };
 
   const openEvidenceModal = (tx: LedgerTransaction) => {
@@ -264,16 +268,23 @@ export function CustomerLedger({
               id="ledger-type"
               value={typeFilter}
               onChange={(event) => {
+                const nextType = event.target.value as LedgerTypeFilter;
                 setLoading(true);
                 setError("");
-                setTypeFilter(event.target.value as LedgerTypeFilter);
+                setTypeFilter(nextType);
                 setPage(1);
+                onFiltersChange({
+                  from: appliedFrom,
+                  to: appliedTo,
+                  type: nextType,
+                });
               }}
             >
-              <option value="all">All</option>
+              <option value="all">All Transactions</option>
+              <option value="opening">Opening Balance</option>
               <option value="credit">Credit</option>
               <option value="payment">Payment</option>
-              <option value="opening">Opening</option>
+              <option value="discount">Discount</option>
             </select>
           </div>
 
@@ -283,6 +294,16 @@ export function CustomerLedger({
             disabled={loading}
           >
             Filter
+          </button>
+
+          <button
+            type="button"
+            className="ledger-filter-print-btn"
+            onClick={onPrintFiltered}
+            disabled={isExporting}
+          >
+            <Printer size={14} />
+            {isPrintingFiltered ? "Preparing..." : "Print filtered"}
           </button>
 
           {hasActiveFilters && (
@@ -327,7 +348,7 @@ export function CustomerLedger({
           <p className="users-empty-subtitle">
             {hasActiveFilters
               ? "Try adjusting your date range or transaction type."
-              : "Credits, payments, and opening balances will appear here."}
+              : "Credits, payments, discounts, and opening balances will appear here."}
           </p>
         </div>
       ) : (
@@ -344,7 +365,6 @@ export function CustomerLedger({
                   <th className="ledger-th-right">CREDIT</th>
                   <th className="ledger-th-right">BALANCE</th>
                   <th>DUE</th>
-                  <th>STATUS</th>
                   <th>PROOF</th>
                 </tr>
               </thead>
@@ -396,20 +416,6 @@ export function CustomerLedger({
                         {formatShortDate(tx.dueDate)}
                       </td>
                       <td>
-                        {tx.status ? (
-                          <span
-                            className={`ledger-status-badge ledger-status-badge--${getStatusClass(
-                              tx.status
-                            )}`}
-                          >
-                            {tx.status === "Paid" && <Check size={11} />}
-                            <span>{tx.status.toUpperCase()}</span>
-                          </span>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td>
                         {tx.proofUrl ? (
                           <button
                             type="button"
@@ -434,6 +440,8 @@ export function CustomerLedger({
             {transactions.map((tx) => {
               const hasDebit = Number(tx.debit) > 0;
               const hasCredit = Number(tx.credit) > 0;
+              const creditLabel =
+                tx.type === "discount" ? "Discount" : "Credit";
 
               return (
                 <article key={`m-${tx.id}`} className="ledger-mobile-card">
@@ -451,7 +459,7 @@ export function CustomerLedger({
                       {hasDebit
                         ? `Debit: ${formatRs(tx.debit)}`
                         : hasCredit
-                          ? `Credit: ${formatRs(tx.credit)}`
+                          ? `${creditLabel}: ${formatRs(tx.credit)}`
                           : "—"}
                     </span>
                     <strong>Bal: {formatLedgerBalance(tx.balance)}</strong>
@@ -472,16 +480,6 @@ export function CustomerLedger({
                       {tx.dueDate ? `Due: ${formatShortDate(tx.dueDate)}` : ""}
                     </span>
                     <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                      {tx.status && (
-                        <span
-                          className={`ledger-status-badge ledger-status-badge--${getStatusClass(
-                            tx.status
-                          )}`}
-                        >
-                          {tx.status === "Paid" && <Check size={11} />}
-                          <span>{tx.status.toUpperCase()}</span>
-                        </span>
-                      )}
                       {tx.proofUrl && (
                         <button
                           type="button"

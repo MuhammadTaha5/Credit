@@ -1,8 +1,16 @@
-export type LedgerTransactionType = "opening" | "credit" | "payment";
+export type LedgerTransactionType =
+  | "opening"
+  | "credit"
+  | "payment"
+  | "discount";
 
 export type LedgerTypeFilter = "all" | LedgerTransactionType;
 
-export type CreditPaymentStatus = "Unpaid" | "Partially Paid" | "Paid";
+export interface LedgerFilterState {
+  from: string;
+  to: string;
+  type: LedgerTypeFilter;
+}
 
 export interface LedgerTransaction {
   id: string;
@@ -15,7 +23,6 @@ export interface LedgerTransaction {
   credit: string;
   balance: string;
   dueDate: string | null;
-  status: CreditPaymentStatus | null;
   proofUrl: string | null;
 }
 

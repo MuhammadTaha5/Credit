@@ -21,12 +21,6 @@ export interface CreatePaymentsPayload {
   payments: PaymentItemPayload[];
 }
 
-export interface PaymentAllocationItem {
-  creditEntryId: number;
-  billNo: string;
-  allocatedAmount: string;
-}
-
 export interface CreatedPaymentItem {
   id: number;
   customerId: number;
@@ -36,9 +30,6 @@ export interface CreatedPaymentItem {
   description: string | null;
   proofImage: string | null;
   batchId: string;
-  allocations: PaymentAllocationItem[];
-  allocatedAmount: string;
-  unallocatedAmount: string;
 }
 
 export interface CreatePaymentsResult {
@@ -47,8 +38,6 @@ export interface CreatePaymentsResult {
   summary: {
     paymentCount: number;
     totalPaymentAmount: string;
-    totalAllocatedAmount: string;
-    totalUnallocatedAdvance: string;
     customerBalance: string;
   };
 }

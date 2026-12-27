@@ -2,11 +2,15 @@ import { apiClient } from "./client";
 import type { ApiResponse } from "../types/auth";
 import type {
   CreateCustomerPayload,
+  CreateCustomerDiscountPayload,
+  CustomerDiscountResult,
   CreatedCustomerResult,
+  CustomerOpeningBalanceUpdateResult,
   CustomerDetail,
   CustomerSummary,
   GetCustomersData,
   GetCustomersParams,
+  UpdateCustomerOpeningBalancePayload,
 } from "../types/customers";
 
 interface SingleCustomerData {
@@ -15,6 +19,10 @@ interface SingleCustomerData {
 
 interface CreatedCustomerData {
   customer: CreatedCustomerResult;
+}
+
+interface UpdatedCustomerOpeningBalanceData {
+  customer: CustomerOpeningBalanceUpdateResult;
 }
 
 export async function getCustomerSummaryRequest(): Promise<CustomerSummary> {
@@ -88,5 +96,48 @@ export async function createCustomerRequest(
   return {
     customer,
     message: response.data.message || "Customer created successfully",
+  };
+}
+
+export async function updateCustomerOpeningBalanceRequest(
+  id: number,
+  payload: UpdateCustomerOpeningBalancePayload
+): Promise<{ customer: CustomerOpeningBalanceUpdateResult; message: string }> {
+  const response = await apiClient.patch<
+    ApiResponse<UpdatedCustomerOpeningBalanceData>
+  >(`/customers/${id}/opening-balance`, payload);
+
+  const customer = response.data.data?.customer;
+  if (!response.data.success || !customer) {
+    throw new Error(
+      response.data.message || "Unable to update customer opening balance."
+    );
+  }
+
+  return {
+    customer,
+    message:
+      response.data.message || "Customer opening balance updated successfully",
+  };
+}
+
+export async function createCustomerDiscountRequest(
+  id: number,
+  payload: CreateCustomerDiscountPayload
+): Promise<{ result: CustomerDiscountResult; message: string }> {
+  const response = await apiClient.post<ApiResponse<CustomerDiscountResult>>(
+    `/customers/${id}/discount`,
+    payload
+  );
+
+  if (!response.data.success || !response.data.data) {
+    throw new Error(
+      response.data.message || "Unable to create customer discount."
+    );
+  }
+
+  return {
+    result: response.data.data,
+    message: response.data.message || "Customer discount created successfully",
   };
 }
