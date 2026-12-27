@@ -378,12 +378,17 @@ export async function getDashboardTrends(period: TrendPeriod) {
             { bucket: string; total: Prisma.Decimal }[]
         >`
             SELECT
-                DATE_FORMAT(entry_date, ${dateFormat}) AS bucket,
+                bucket,
                 COALESCE(SUM(amount), 0) AS total
-            FROM credit_entries
-            WHERE entry_date >= ${startDate}
-              AND entry_date <= ${today}
-            GROUP BY DATE_FORMAT(entry_date, ${dateFormat})
+            FROM (
+                SELECT
+                    DATE_FORMAT(entry_date, ${dateFormat}) AS bucket,
+                    amount
+                FROM credit_entries
+                WHERE entry_date >= ${startDate}
+                  AND entry_date <= ${today}
+            ) AS credit_data
+            GROUP BY bucket
             ORDER BY bucket ASC
         `,
 
@@ -391,12 +396,17 @@ export async function getDashboardTrends(period: TrendPeriod) {
             { bucket: string; total: Prisma.Decimal }[]
         >`
             SELECT
-                DATE_FORMAT(pay_date, ${dateFormat}) AS bucket,
+                bucket,
                 COALESCE(SUM(amount), 0) AS total
-            FROM payments
-            WHERE pay_date >= ${startDate}
-              AND pay_date <= ${today}
-            GROUP BY DATE_FORMAT(pay_date, ${dateFormat})
+            FROM (
+                SELECT
+                    DATE_FORMAT(pay_date, ${dateFormat}) AS bucket,
+                    amount
+                FROM payments
+                WHERE pay_date >= ${startDate}
+                  AND pay_date <= ${today}
+            ) AS payment_data
+            GROUP BY bucket
             ORDER BY bucket ASC
         `,
     ]);
