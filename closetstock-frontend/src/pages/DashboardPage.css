@@ -93,7 +93,7 @@
 
 .dashboard-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 11px;
 }
 
@@ -116,20 +116,19 @@
 
 .dashboard-metric-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 7px;
 }
 
 .dashboard-metric-label {
-  overflow: hidden;
+  min-width: 0;
   color: var(--text-secondary);
   font-size: 9px;
   font-weight: 750;
   letter-spacing: 0.38px;
-  text-overflow: ellipsis;
   text-transform: uppercase;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .dashboard-metric-icon {
@@ -144,22 +143,18 @@
 }
 
 .dashboard-metric-card strong {
-  overflow: hidden;
   color: var(--text-primary);
   font-size: clamp(16px, 1.55vw, 21px);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.4px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .dashboard-metric-card small {
-  overflow: hidden;
   color: var(--text-secondary);
   font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .dashboard-metric-card--receivable strong {
