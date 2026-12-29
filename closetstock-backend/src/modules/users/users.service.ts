@@ -101,7 +101,7 @@ export async function getUsers(query: GetUsersQuery) {
 
     const skip = (page - 1) * limit;
 
-    const [users, totalItems] = await prisma.$transaction([
+    const [users, totalItems, active, inactive] = await prisma.$transaction([
         prisma.users.findMany({
             where,
             select: publicUserSelect,
@@ -111,6 +111,9 @@ export async function getUsers(query: GetUsersQuery) {
         }),
 
         prisma.users.count({ where }),
+
+        prisma.users.count({ where: { is_active: true } }),
+        prisma.users.count({ where: { is_active: false } }),
     ]);
 
     const totalPages = Math.ceil(totalItems / limit);
@@ -125,6 +128,11 @@ export async function getUsers(query: GetUsersQuery) {
             totalPages,
             hasNextPage: page < totalPages,
             hasPreviousPage: page > 1,
+        },
+        stats: {
+            total: active + inactive,
+            active,
+            inactive,
         },
     };
 }

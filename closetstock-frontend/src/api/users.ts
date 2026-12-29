@@ -9,7 +9,6 @@ import type {
   UpdateUserPayload,
   UpdateUserStatusPayload,
   UserListItem,
-  UsersStats,
 } from "../types/users";
 
 interface SingleUserData {
@@ -41,22 +40,6 @@ export async function getUsersRequest(
   }
 
   return data;
-}
-
-export async function getUsersStatsRequest(): Promise<UsersStats> {
-  const [activeRes, inactiveRes] = await Promise.all([
-    getUsersRequest({ status: "active", page: 1, limit: 1 }),
-    getUsersRequest({ status: "inactive", page: 1, limit: 1 }),
-  ]);
-
-  const active = activeRes.pagination.totalItems;
-  const inactive = inactiveRes.pagination.totalItems;
-
-  return {
-    total: active + inactive,
-    active,
-    inactive,
-  };
 }
 
 export async function getUserByIdRequest(id: number): Promise<UserListItem> {

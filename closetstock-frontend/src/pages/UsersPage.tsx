@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { getApiErrorMessage } from "../api/client";
-import { getUsersRequest, getUsersStatsRequest } from "../api/users";
+import { getUsersRequest } from "../api/users";
 import { RoleBadge } from "../components/RoleBadge";
 import { useAuth } from "../context/auth-context";
 import type { UserRole } from "../types/auth";
@@ -121,7 +121,6 @@ export function UsersPage() {
   const [limit, setLimit] = useState(10);
 
   const [loading, setLoading] = useState(true);
-  const [statsLoading, setStatsLoading] = useState(true);
   const [refreshTick, setRefreshTick] = useState(0);
   const [error, setError] = useState("");
 
@@ -144,31 +143,6 @@ export function UsersPage() {
   useEffect(() => {
     let active = true;
 
-    const fetchStats = async () => {
-      try {
-        const result = await getUsersStatsRequest();
-        if (active) {
-          setStats(result);
-        }
-      } catch {
-        // Keep previous/null stats if failed; main table error banner handles API failures.
-      } finally {
-        if (active) {
-          setStatsLoading(false);
-        }
-      }
-    };
-
-    void fetchStats();
-
-    return () => {
-      active = false;
-    };
-  }, [refreshTick]);
-
-  useEffect(() => {
-    let active = true;
-
     const fetchUsers = async () => {
       try {
         const data = await getUsersRequest({
@@ -184,6 +158,7 @@ export function UsersPage() {
         if (active) {
           setUsers(data.users);
           setPagination(data.pagination);
+          setStats(data.stats);
           setError("");
         }
       } catch (err) {
@@ -241,7 +216,6 @@ export function UsersPage() {
 
   const handleRefresh = () => {
     setLoading(true);
-    setStatsLoading(true);
     setError("");
     setRefreshTick((prev) => prev + 1);
   };
@@ -314,7 +288,7 @@ export function UsersPage() {
             <Users size={18} />
           </span>
           <strong className="users-stat-value">
-            {statsLoading && !stats ? "—" : (stats?.total ?? 0)}
+            {loading && !stats ? "—" : (stats?.total ?? 0)}
           </strong>
           <span className="users-stat-label">Total users</span>
         </article>
@@ -324,7 +298,7 @@ export function UsersPage() {
             <UserCheck size={18} />
           </span>
           <strong className="users-stat-value">
-            {statsLoading && !stats ? "—" : (stats?.active ?? 0)}
+            {loading && !stats ? "—" : (stats?.active ?? 0)}
           </strong>
           <span className="users-stat-label">Active</span>
         </article>
@@ -334,7 +308,7 @@ export function UsersPage() {
             <UserX size={18} />
           </span>
           <strong className="users-stat-value">
-            {statsLoading && !stats ? "—" : (stats?.inactive ?? 0)}
+            {loading && !stats ? "—" : (stats?.inactive ?? 0)}
           </strong>
           <span className="users-stat-label">Inactive</span>
         </article>

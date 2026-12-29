@@ -43,6 +43,7 @@ export interface GetUsersParams {
 export interface GetUsersData {
   users: UserListItem[];
   pagination: UsersPagination;
+  stats: UsersStats;
 }
 
 export interface UsersStats {
