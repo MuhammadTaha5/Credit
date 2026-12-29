@@ -473,7 +473,8 @@
 }
 
 @media print {
-  .top-navbar,
+  .dashboard-sidebar,
+  .dashboard-topbar,
   .customer-detail-tools,
   .customer-ledger-forms-grid,
   .back-to-users-link {
